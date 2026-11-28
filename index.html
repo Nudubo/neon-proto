@@ -90,7 +90,7 @@ th{color:var(--muted);font-weight:600}
 body.gasR #bBrake{right:calc(110px + env(safe-area-inset-right,0px))}
 body.gasR #bUp,body.gasR #bDn{right:calc(110px + env(safe-area-inset-right,0px))}
 body.gasR #bBurn{right:calc(214px + env(safe-area-inset-right,0px))}
-#strip{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(66px + env(safe-area-inset-top,0px));display:flex;gap:8px;pointer-events:auto;touch-action:none}
+#strip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;pointer-events:auto;touch-action:none}
 .slot{width:56px;height:56px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(20,16,40,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;line-height:1;color:var(--fg)}
 .slot small{font-size:9px;font-family:var(--body);color:var(--muted);margin-top:4px;letter-spacing:0}
 .slot.act{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan),0 0 16px rgba(34,229,255,.5)}
@@ -134,7 +134,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
     <div class="grid2">
       <div><h2>Схема управления</h2><div class="row" id="optScheme"></div></div>
       <div><h2>Газ</h2><div class="row" id="optGas"></div>
-        <h2 style="margin-top:12px">Руль</h2><div class="row" id="optSteer"></div>
+        <h2 style="margin-top:12px">Руль</h2><div class="row" id="optSteer"></div><div class="row" id="optSens" style="margin-top:8px;align-items:center"></div>
         <h2 style="margin-top:12px">Боты</h2><div class="row" id="optDiff"></div>
         <h2 style="margin-top:12px">Камера</h2><div class="row" id="optCam"></div>
         <h2 style="margin-top:12px">Трасса и круги</h2><div class="row" id="optTrack"></div><div class="row" id="optLaps" style="margin-top:8px"></div></div>
@@ -364,12 +364,18 @@ class Car{
 
 /* ---------- состояние игры ---------- */
 const cfg=Object.assign({scheme:'A',steer:'buttons',track:'long',laps:3,car:'sedan',diff:'hard',gas:'manual'},store.get('neonProto.cfg',{}));
-if(cfg.scheme==='C')cfg.scheme='A';if(!cfg.gas)cfg.gas='manual';
+if(cfg.scheme==='C')cfg.scheme='A';if(!cfg.gas)cfg.gas='manual';if(cfg.sens===undefined)cfg.sens=.35;
 if(!cfg.diff)cfg.diff='hard';
 let cars=[],player=null,proj=[],hazards=[],caps=[],fx=[];
 let state='menu',raceT=0,countT=0,lapStartT=0,lapTimes=[],leaderChanges=0,lastLeader=null,stormCam=0,camSteer=0,camUp=0;
 let met=null;
-const input={left:false,right:false,brake:false,gas:false,slider:0,sliderOn:false};
+const input={left:false,right:false,brake:false,gas:false,slider:0,sliderOn:false,sv:0};
+// руление наклоном телефона (работает по ссылке GitHub; на iPhone - запрос разрешения при старте)
+const tilt={on:false,b0:null,raw:null};
+function listenTilt(){if(tilt.on)return;tilt.on=true;window.addEventListener('deviceorientation',e=>{const ang=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
+  const v=ang===90?e.beta:(ang===-90||ang===270)?-e.beta:e.gamma;if(v==null)return;tilt.raw=v;if(tilt.b0===null)tilt.b0=v;});}
+function enableTilt(){try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')listenTilt();else toast('Наклон не разрешён - руль кнопками в меню');}).catch(()=>toast('Наклон здесь недоступен - открой ссылку GitHub'));}else listenTilt();}catch(e){}}
+function tiltSteer(){if(tilt.raw==null)return 0;let x=(tilt.raw-(tilt.b0||0))*(cfg.tiltInv?-1:1);x=Math.abs(x)<2?0:x-Math.sign(x)*2;return clamp(x/(10+16*(1-cfg.sens)),-1,1);}
 let now=0;
 
 function resetMetrics(){met={picked:0,used:0,burned:0,autoBurn:0,delays:[],wall:0,wallAfter:0,wrecks:0,hitsDealt:0,lastCtl:-9};}
@@ -660,12 +666,12 @@ function botItems(c,dt){
 /* ---------- физика v4 (Fable): «велосипед» в мировых координатах, шины, перенос веса, привод ---------- */
 const G=9.8,DEG=Math.PI/180;
 const PHYS={
- super: {fs:.35,m:1550,L:2.70,Wf:.42,h:.46,kI:.90,muF:1.30,muR:1.50,apF:4.5,apR:6,s:.75,P:400,Fm:1.05,vmax:47,Bg:1.25,bias:.62,tw:.12,sk:1.0, kTC:.90},
- muscle:{fs:0,  m:1750,L:2.90,Wf:.55,h:.55,kI:1.20,muF:1.30,muR:1.40,apF:7,  apR:8,s:.85,P:400,Fm:.75, vmax:45,Bg:1.05,bias:.66,tw:.20,sk:.9,  kTC:.92},
- hatch: {fs:1,  m:1200,L:2.55,Wf:.62,h:.52,kI:1.00,muF:1.55,muR:1.60,apF:8,  apR:8,s:.92,P:190,Fm:.60, vmax:41,Bg:1.20,bias:.70,tw:.15,sk:1.2, kTC:.88},
- sedan: {fs:.40,m:1650,L:2.85,Wf:.52,h:.54,kI:1.10,muF:1.42,muR:1.48,apF:7,  apR:7,s:.88,P:280,Fm:.70, vmax:43,Bg:1.10,bias:.64,tw:.18,sk:1.0, kTC:.90},
- gelik: {fs:.50,m:2500,L:2.89,Wf:.52,h:.85,kI:1.30,muF:1.32,muR:1.38,apF:9,  apR:9,s:.90,P:325,Fm:.60, vmax:39,Bg:.95, bias:.62,tw:.30,sk:.7,  kTC:.88},
- pickup:{fs:0,  m:2600,L:3.60,Wf:.57,h:.75,kI:1.35,muF:1.30,muR:1.22,apF:8,  apR:9,s:.88,P:390,Fm:.55, vmax:43,Bg:.85, bias:.70,tw:.28,sk:.75, kTC:.92}
+ super: {fs:.35,m:1550,L:2.70,Wf:.42,h:.46,kI:1.15,muF:1.22,muR:1.58,apF:6.5,apR:7.5,s:.86,P:400,Fm:1.05,vmax:47,Bg:1.25,bias:.62,tw:.12,sk:1.0, kTC:.90},
+ muscle:{fs:0,  m:1750,L:2.90,Wf:.55,h:.55,kI:1.25,muF:1.30,muR:1.46,apF:7.5,apR:8.5,s:.88,P:400,Fm:.75, vmax:45,Bg:1.05,bias:.66,tw:.20,sk:.9,  kTC:.92},
+ hatch: {fs:1,  m:1200,L:2.55,Wf:.62,h:.52,kI:1.05,muF:1.52,muR:1.66,apF:8.5,apR:9,s:.93,P:190,Fm:.60, vmax:41,Bg:1.20,bias:.70,tw:.15,sk:1.2, kTC:.88},
+ sedan: {fs:.40,m:1650,L:2.85,Wf:.52,h:.54,kI:1.15,muF:1.40,muR:1.54,apF:7.5,apR:8,s:.9,P:280,Fm:.70, vmax:43,Bg:1.10,bias:.64,tw:.18,sk:1.0, kTC:.90},
+ gelik: {fs:.50,m:2500,L:2.89,Wf:.52,h:.85,kI:1.35,muF:1.30,muR:1.44,apF:9.5,apR:10,s:.92,P:325,Fm:.60, vmax:39,Bg:.95, bias:.62,tw:.30,sk:.7,  kTC:.88},
+ pickup:{fs:0,  m:2600,L:3.60,Wf:.57,h:.75,kI:1.40,muF:1.28,muR:1.36,apF:8.5,apR:9.5,s:.9,P:390,Fm:.55, vmax:43,Bg:.85, bias:.70,tw:.28,sk:.75, kTC:.92}
 };
 const W2={};
 function initPhys(c){const P=Object.assign({},PHYS[c.ar.id]);
@@ -680,7 +686,7 @@ function project(c){const N=T.N;let best=c.si,bd=1e18;
   const along=clamp(dx*Math.cos(th)+dz*Math.sin(th),-T.ds,T.ds);
   const sNew=mod(j*T.ds+along,T.L);c.p+=wd(sNew-c.s);c.d=-dx*Math.sin(th)+dz*Math.cos(th);c.si=j;c.a=wrapA(c.psi-th);}
 const tireF=(alpha,ap,s)=>{const x=Math.abs(alpha)/ap;const f=x<=1?1.5*x-.5*x*x*x:s+(1-s)*Math.exp(-1.2*(x-1));return Math.sign(alpha)*f;};
-function dmaxOf(P,v){return Math.min(.56,Math.atan(P.L*P.muF*G/Math.max(1,v*v))+1.3*P.apFr);}
+function dmaxOf(P,v,ex){return Math.min(.56,Math.atan(P.L*P.muF*G/Math.max(1,v*v))+(ex===undefined?1:ex)*P.apFr);}
 function physics(c,dt,inp){
   if(c.wreckT>0){c.wreckT-=dt;if(c.wreckT<=0)respawn(c);return;}
   const P=c.ph;
@@ -705,11 +711,11 @@ function physics(c,dt,inp){
   const sl=T.sl[c.si],stabMul=c.isPlayer?1:1,assist=c.isPlayer?.5:1;
   const h=dt/2;
   for(let sub=0;sub<2;sub++){
-    const v=Math.max(0,c.vx),dmax=dmaxOf(P,v);
-    const st=inp.steer*(c.steerMulT>0?.6:1),tgt=st*dmax,rate=2.2/(1+v/25)*P.sk*(Math.abs(tgt)<Math.abs(c.dl)?1.5:1);
+    const sens=c.isPlayer?cfg.sens:.5,v=Math.max(0,c.vx),dmax=dmaxOf(P,v,c.isPlayer?.5+.7*sens:1);
+    const st=inp.steer*(c.steerMulT>0?.6:1),tgt=st*dmax,rate=2.2/(1+v/25)*P.sk*(c.isPlayer?.6+.8*sens:1)*(Math.abs(tgt)<Math.abs(c.dl)?1.8:1);
     c.dl+=clamp(tgt-c.dl,-rate*h,rate*h);
     const beta=Math.atan2(c.vy,Math.max(1,Math.abs(c.vx)));
-    let dl=c.dl;if(Math.abs(beta)>3*DEG)dl+=.5*beta*assist*2;   // автоконтрруль: колёса к вектору скорости (сила 50 % у игрока; знак под нашу систему координат)
+    let dl=c.dl;if(Math.abs(beta)>2*DEG)dl+=.6*beta*assist*2;   // автоконтрруль: колёса к вектору скорости (сила 50 % у игрока; знак под нашу систему координат)
     let Fzf=P.Fzf0-P.m*c.axf*P.h/P.L,Fzr=P.Fzr0+P.m*c.axf*P.h/P.L;Fzf=Math.max(Fzf,.15*P.Fzf0);Fzr=Math.max(Fzr,.15*P.Fzr0);
     const roll=1-.10*P.h*Math.abs(c.ayf)/G;
     const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?.55:1),muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?.55:1);
@@ -733,8 +739,10 @@ function physics(c,dt,inp){
     let axAB=0;if(c.airBrakeT>0&&c.vx>2)axAB=-.9*G;
     const vxd=ax+axAB+c.vy*c.r,vyd=(FyF*cd_+FxF*sd_+FyR)/P.m-c.vx*c.r;
     let rd=(P.a*(FyF*cd_+FxF*sd_)-P.b*FyR)/P.Iz-.6*c.r;
-    const thr=(c.btOn?22:(c.isPlayer?12:6))*DEG;   // ботам стабилизация раньше
-    if(Math.abs(beta)>thr){const lim=P.muR*G/Math.max(c.vx,1);const rref=clamp(c.vx*Math.tan(dl)/P.L,-lim,lim);rd+=-3*(c.stab2T>0?2:1)*stabMul*(c.r-rref);}
+    const thr=(c.btOn?22:5)*DEG;   // ближе к Blur: стабилизация с 5°, машина почти не срывается   // ботам стабилизация раньше
+    {const lim=P.muR*G/Math.max(c.vx,1);const rref=clamp(c.vx*Math.tan(dl)/P.L,-lim,lim);
+      if(Math.abs(beta)>thr)rd+=-3*(c.stab2T>0?2:1)*stabMul*(c.r-rref);
+      else if(!c.btOn&&c.r*Math.sign(rref||1)>Math.abs(rref))rd+=-1.5*(c.r-rref);}   // лишнее вращение гасится сразу
     c.axf+=(ax+axAB*.5-c.axf)*h/P.tw;c.ayf+=(c.vx*c.r-c.ayf)*h/.15;
     c.vx+=vxd*h;c.vy+=vyd*h;c.r+=rd*h;
     if(c.vx<4){const w=(4-Math.max(c.vx,0))/4;c.r=c.r*(1-w)+w*(c.vx*Math.tan(dl)/P.L);c.vy*=1-w*.5;}
@@ -791,7 +799,8 @@ function startRace(){
   raceT=0;lapTimes=[];lapStartT=0;countT=3.2;state='countdown';
   document.body.classList.toggle('schA',cfg.scheme==='A');
   $('bGas').hidden=cfg.gas!=='manual';
-  const sl=cfg.steer==='slider';$('slider').hidden=!sl;$('bL').hidden=sl;$('bR').hidden=sl;
+  const sl=cfg.steer==='slider';$('slider').hidden=!sl;$('bL').hidden=cfg.steer!=='buttons';$('bR').hidden=cfg.steer!=='buttons';
+  if(cfg.steer==='tilt'){tilt.b0=null;enableTilt();}input.sv=0;
   $('menu').hidden=true;$('results').hidden=true;$('hud').hidden=false;
   renderSlots(true);checkRot();
 }
@@ -828,7 +837,9 @@ function step(dt){
     if(!racing)inp={steer:0,gas:false,brake:false};
     else if(c.isPlayer&&!c.finished){
       const L_=input.left||now<input.lHold,R_=input.right||now<input.rHold;   // руль держится 0,25 с после отрыва пальца
-      const st=cfg.steer==='slider'?(input.sliderOn?input.slider:0):((R_?1:0)-(L_?1:0));
+      const tg=cfg.steer==='slider'?(input.sliderOn?input.slider:0):cfg.steer==='tilt'?tiltSteer():((R_?1:0)-(L_?1:0));
+      if(cfg.steer==='buttons'){const up=2.5+9.5*cfg.sens,rr=(Math.sign(tg)!==Math.sign(input.sv)||Math.abs(tg)<Math.abs(input.sv))?up*2:up;input.sv+=clamp(tg-input.sv,-rr*dt,rr*dt);}else input.sv=tg;   // кнопки: руль нарастает по чувствительности
+      const st=input.sv;
       inp={steer:st,gas:cfg.gas==='manual'?(input.gas?1:0):1,brake:input.brake,analog:cfg.steer==='slider'};
     }else{inp=botInput(c,dt);}
     if(!c.isPlayer){const g=c.p-player.p;c.ai.rb=g<-120?1.03:g>170?.98:1;}   // ±3 % только вне поля зрения
@@ -965,6 +976,10 @@ function renderMenu(){
   const st=$('optSteer');st.innerHTML='';
   st.appendChild(optBtn('Кнопки ◀ ▶','руление нарастает при удержании',cfg.steer==='buttons',()=>{cfg.steer='buttons';renderMenu();}));
   st.appendChild(optBtn('Слайдер-руль','левая зона: веди пальцем',cfg.steer==='slider',()=>{cfg.steer='slider';renderMenu();}));
+  st.appendChild(optBtn('Наклон телефона','как в CarX; центр - положение на старте',cfg.steer==='tilt',()=>{cfg.steer='tilt';renderMenu();}));
+  if(cfg.steer==='tilt')st.appendChild(optBtn('Инверсия наклона','если руль в обратную сторону',!!cfg.tiltInv,()=>{cfg.tiltInv=!cfg.tiltInv;renderMenu();}));
+  const sn=$('optSens');sn.innerHTML='<label for="sens" class="sub" style="min-width:160px">Чувствительность руля: <b id="sensV">'+Math.round(cfg.sens*100)+'</b></label><input id="sens" type="range" min="0" max="100" value="'+Math.round(cfg.sens*100)+'" style="flex:1;min-width:140px;touch-action:none">';
+  $('sens').addEventListener('input',e=>{cfg.sens=e.target.value/100;$('sensV').textContent=e.target.value;store.set('neonProto.cfg',cfg);});
   const tr=$('optTrack');tr.innerHTML='';
   tr.appendChild(optBtn('Кварталы и перевал','≈ 4,3 км: 4 шпильки, шикана, ловушка после прямой; круг ≈ 1:50',true,()=>{}));
   const cm=$('optCam');cm.innerHTML='';for(const k in CAMS)cm.appendChild(optBtn(CAMS[k].t,CAMS[k].d,(cfg.cam||'mid')===k,()=>{cfg.cam=k;renderMenu();}));
