@@ -438,7 +438,7 @@ class Car{
     this.slots=[null,null,null];this.active=0;
     this.boostT=0;this.boostP=1;this.slowT=0;this.shieldT=0;this.shieldCap=0;this.invT=0;this.wreckT=0;
     this.drift=false;this.driftCharge=0;this.wallCd=0;this.finished=false;this.finishT=0;this.lapsDone=0;
-    this.ai={lane:(Math.random()-.5)*3,itT:1+Math.random()*2,laneT:0};
+    {const r=Math.random();this.ai={lane:(Math.random()-.5)*3,itT:1+Math.random()*2,laneT:0,char:r<.4?'aggr':r<.7?'def':'mix'};}
     const m=makeCarMesh(ar,edge,isPlayer);this.mesh=m.g;this.shMesh=m.sh;
     initPhys(this);
   }
@@ -522,7 +522,7 @@ let useCount=0;const dbgC={pick:0,burn:0};
 function takeCharge(c,i){const it=c.slots[i];if(it.k==='discs'&&(it.n===undefined?3:it.n)>1)it.n=(it.n===undefined?3:it.n)-1;else c.slots[i]=null;}   // Диски: 3 выстрела по одному
 function pulse(c){   // Импульс: волна вокруг машины - расталкивает соседей и сбивает снаряды и ловушки рядом
   ringFx(c,0xb388ff);ringFx(c,0xffffff);
-  for(const o of cars){if(o===c)continue;const g=wd(o.s-c.s),dd=o.d-c.d;if(Math.abs(g)<12&&Math.abs(dd)<10){if(hit(o,20,.5,c)==='hit'){o.v*=.85;o.kick=Math.sign(dd||1)*9000/o.ph.m;}}}
+  let nHit=0;for(const o of cars){if(o===c||nHit>=5)continue;const g=wd(o.s-c.s),dd=o.d-c.d;if((g/7)**2+(dd/6)**2<1){nHit++;if(hit(o,20,.5,c)==='hit'){const near=Math.hypot(g,dd)<3.5;o.v*=near?.6:.85;o.kick=Math.sign(dd||1)*(near?9:6);if(near){o.noGasT=Math.max(o.noGasT||0,.6);o.steerMulT=Math.max(o.steerMulT||0,.6);}o.lastHitBy=c;o.lastHitT=now;}}}
   for(const p of proj){if(p.owner!==c&&!p.dead&&Math.abs(wd(p.s-c.s))<15&&Math.abs(p.d-c.d)<10)killProj(p);}
   for(const h of hazards){if(!h.dead&&Math.abs(wd(h.s-c.s))<15&&Math.abs(h.d-c.d)<10)killHaz(h);}
 }
@@ -540,11 +540,11 @@ function useItem(c,k,dir){
     case'discs':{const e=hwAt(c.s)+shAt(c.s)-1;
       const tg=dir>0?findAhead(c,90):findBehind(c,60);let aim=0;   // наведение: залп уходит в сторону ближайшей цели
       if(tg){const gap=Math.abs(wd(tg.s-c.s));aim=clamp((tg.d-c.d)/Math.max(.3,gap/55),-12,12);}
-      proj.push(mkProj('disc',c,{s:c.s+dir*3,d:clamp(c.d,-e,e),vs:dir>0?c.v+60:c.v-60,vd:aim,bounce:0,life:3,dmg:10}));}break;
-    case'wire':{const h=mkHaz(c,dir>0?c.s+30:c.s-5,c.d);h.fwd=dir>0;hazards.push(h);}break;
+      proj.push(mkProj('disc',c,{s:c.s+dir*3,d:clamp(c.d,-e,e),vs:dir>0?c.v+100:c.v-100,vd:aim*1.6,bounce:0,life:3,dmg:10}));}break;
+    case'wire':{const h=mkHaz(c,dir>0?c.s+.5*c.v+15:c.s-5,c.d);h.fwd=dir>0;hazards.push(h);while(hazards.filter(x=>!x.dead).length>24){const o=hazards.find(x=>!x.dead);killHaz(o);}}break;
     case'hound':
       if(dir>0){const t=findAhead(c,600);proj.push(mkProj('hound',c,{s:c.s+3,d:c.d,vs:c.v+15,vd:0,life:16,target:t}));}
-      else proj.push(mkProj('shell',c,{s:c.s-4,d:c.d,vs:c.v-55,vd:0,bounce:0,life:3,dmg:10}));
+      else proj.push(mkProj('shell',c,{s:c.s-4,d:c.d,vs:c.v-28,vd:0,bounce:0,life:3,dmg:10,hp:20}));
       break;
     case'zap':if(dir>0)fireStorm(c);else fireWall(c);break;
   }
@@ -566,10 +566,10 @@ function fireStorm(c){
   const order=cars.filter(o=>!o.finished&&o.wreckT<=0).sort((a,b)=>b.p-a.p);let tgt=null;
   for(const o of order){if(o===c)break;if(!(o.stormImm>now)&&!storms.some(z=>!z.dead&&z.target===o)){tgt=o;break;}}
   if(!tgt){fireWall(c);if(c.isPlayer)toast('Ты лидер - Гроза ушла назад');return;}
-  const d0=clamp(tgt.v*1.6,50,90),side=Math.sign(tgt.d)||1;
-  [0,30,60].forEach((off,i)=>{const s=mod(tgt.s+d0+off,T.L),h=hwAt(s),r=Math.max(3.5,(h-3)/2),dd=(i%2?-side:side)*(h+1)/2;
-    storms.push(mkStorm(c,tgt,s,dd,r,now+.9+.3*i,2.5,'fwd'));});
-  zapLine(c,{s:mod(tgt.s+d0,T.L),d:side*(hwAt(tgt.s)+1)/2});
+  const side=Math.sign(tgt.d)||1;
+  [50,100,150].forEach((off,i)=>{const s=mod(tgt.s+off,T.L),h=hwAt(s),r=Math.min(14,.76*h),dd=(i%2?-side:side)*.5*h;   // v5.0: купола как в Blur
+    storms.push(mkStorm(c,tgt,s,dd,r,now+1,6,'fwd'));});
+  zapLine(c,{s:mod(tgt.s+50,T.L),d:side*.5*hwAt(tgt.s)});
   if(tgt.isPlayer)toast('Гроза на тебя! Держи центр');
 }
 function fireWall(c){
@@ -581,7 +581,7 @@ function stormHit(o,z){
   if(o.shieldT>0){o.shieldT=0;if(o.isPlayer)toast('Гроза сбила Купол');return;}
   const rep=o.lastStorm&&now-o.lastStorm<2;o.lastStorm=now;
   let mult,dmg;if(z.kind==='fwd'){mult=rep?.7:.45;dmg=rep?12:20;}else{mult=.6;dmg=20;}
-  o.v=z.kind==='fwd'?Math.max(Math.min(o.v,12),o.v*mult):o.v*mult;
+  o.v*=z.kind==='fwd'?.55:mult;
   o.noGasT=.6;o.steerMulT=.6;o.r*=.5;
   if(z.target===o)o.stormImm=now+4;
   o.hp-=dmg*DMG;if(z.owner&&z.owner.isPlayer&&z.owner!==o)met.hitsDealt++;
@@ -609,7 +609,7 @@ function mkHaz(owner,s,d){
   const g=new THREE.Group();const beam=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,8.4),new THREE.MeshBasicMaterial({color:0xff7a3d}));beam.position.y=.7;g.add(beam);
   for(const z of[-4.2,4.2]){const p=new THREE.Mesh(new THREE.BoxGeometry(.3,1.4,.3),new THREE.MeshBasicMaterial({color:0xff7a3d}));p.position.set(0,.7,z);g.add(p);}
   const o=worldOf(s,d,{});g.position.set(o.x,o.y,o.z);g.rotation.y=-o.th;scene.add(g);
-  return{type:'wire',owner,s:mod(s,T.L),d,life:20,m:g,age:0};
+  return{type:'wire',owner,s:mod(s,T.L),d,life:60,m:g,age:0,hp:20};
 }
 function killProj(p){scene.remove(p.m);p.dead=true;}
 function updProj(dt){
@@ -621,7 +621,7 @@ function updProj(dt){
     }else if(p.type==='hound'){
       const t=p.target;
       if(t&&!t.dead&&t.wreckT<=0&&!t.finished){
-        const gap=wd(t.s-p.s);const rel=Math.sign(gap)||1;const relV=22+Math.min(60,Math.abs(gap)*.1);p.vs=t.v+relV*rel;   // издалека летит быстрее
+        const gap=wd(t.s-p.s);const rel=Math.sign(gap)||1;const relV=Math.max(10,62-t.v);p.vs=t.v+relV*rel;   // v5.0: 62 м/с, как 110 м/с у Blur относительно машины
         if(Math.abs(wd(t.s-p.s))>10)p.d+=clamp(t.d-p.d,-14*dt,14*dt);   // за 10 м наведение гаснет: рывок вбок = уклонение
         const eta=Math.abs(gap)/relV;
         if(t.isPlayer&&Math.abs(gap)<60)warnHound(Math.abs(gap));
@@ -637,11 +637,11 @@ function updProj(dt){
       {const e=hwAt(p.s)+shAt(p.s)-.6;if(Math.abs(p.d)>e){if(p.bounce>0){p.bounce--;p.vd=-p.vd;p.d=Math.sign(p.d)*e;}else{killProj(p);continue;}}}
       let gone=false;
       for(const o of cars){if(o.wreckT>0)continue;if(o===p.owner&&p.age<.4)continue;
-        if(Math.abs(wd(o.s-p.s))<2.6&&Math.abs(o.d-p.d)<2){if(hit(o,p.dmg||15,.7,p.owner)==='hit'){if(p.type==='shell')blast(o,.6,p.owner);else o.v*=.9;}killProj(p);gone=true;break;}}
+        if(Math.abs(wd(o.s-p.s))<2.6&&Math.abs(o.d-p.d)<2){if(hit(o,p.dmg||15,.7,p.owner)==='hit'){if(p.type==='shell')blast(o,.6,p.owner);else{o.v*=.92;o.r=(o.r||0)+(Math.random()<.5?-1:1)*1.6;o.stab2T=0;}}killProj(p);gone=true;break;}}
       if(gone)continue;
-      for(const q of proj){if(q!==p&&!q.dead&&(q.type==='hound'||q.type==='shell')&&q.owner!==p.owner&&Math.abs(wd(q.s-p.s))<2.5&&Math.abs(q.d-p.d)<2){killProj(q);killProj(p);gone=true;break;}}   // диск сбивает ракету
+      for(const q of proj){if(q!==p&&!q.dead&&(q.type==='hound'||q.type==='shell')&&q.owner!==p.owner&&Math.abs(wd(q.s-p.s))<2.5&&Math.abs(q.d-p.d)<2){killProj(p);gone=true;if(p.type==='shell'){killProj(q);}else{q.hp=(q.hp===undefined?20:q.hp)-10;if(q.hp<=0)killProj(q);}if(gone)break;}}   // v5.0: два диска сбивают ракету; ракета назад сбивает ракету
       if(gone)continue;
-      for(const h of hazards){if(!h.dead&&Math.abs(wd(h.s-p.s))<2&&Math.abs(h.d-p.d)<4.3){killHaz(h);killProj(p);gone=true;break;}}
+      for(const h of hazards){if(!h.dead&&Math.abs(wd(h.s-p.s))<2&&Math.abs(h.d-p.d)<4.3){h.hp=(h.hp===undefined?20:h.hp)-(p.type==='shell'?20:10);if(h.hp<=0)killHaz(h);killProj(p);gone=true;break;}}
       if(gone)continue;
     }
     p.s=mod(p.s,T.L);
@@ -654,9 +654,9 @@ function updProj(dt){
 function killHaz(h){scene.remove(h.m);h.dead=true;}
 function updHaz(dt){
   for(const h of hazards){if(h.dead)continue;h.life-=dt;h.age+=dt;if(h.life<=0){killHaz(h);continue;}
-    if(h.fwd&&h.age<.35)continue;   // брошенная вперёд ещё в полёте
+    if(h.fwd&&h.age<.5)continue;   // брошенная вперёд ещё в полёте (0,5 с)
     for(const o of cars){if(o.wreckT>0)continue;if(o===h.owner&&!h.fwd&&h.age<.3)continue;   // на свою растяжку можно наехать
-      if(Math.abs(wd(o.s-h.s))<1.4&&Math.abs(o.d-h.d)<4.3){if(hit(o,20,1,h.owner)==='hit'){o.v*=.75;o.nitroT=0;o.boostT=0;o.pickBlockT=now+.5;}killHaz(h);break;}}}
+      if(Math.abs(wd(o.s-h.s))<1.4&&Math.abs(o.d-h.d)<4.3){if(hit(o,20,1,h.owner)==='hit'){o.v*=.5;o.r=(o.r||0)+(Math.random()<.5?-1:1)*2.4;o.stab2T=0;o.noGasT=Math.max(o.noGasT||0,.8);o.steerMulT=Math.max(o.steerMulT||0,.8);o.nitroT=0;o.boostT=0;o.pickBlockT=now+.5;}killHaz(h);break;}}}
   hazards=hazards.filter(h=>!h.dead);
 }
 
@@ -717,8 +717,9 @@ function botInput(c,dt){
   for(const z of storms){const g=wd(z.s-s);if(g<=0||g>150)continue;   // Гроза: реакция, затем в центральный коридор
     if(now<z.t0+D.react)continue;
     let ok=z.rolls.get(c);if(ok===undefined){ok=Math.random()<(z.target===c?D.dodgeT:D.dodgeO);z.rolls.set(c,ok);}
-    if(ok&&Math.abs(td-z.d)<z.r+2)td=0;}
+    if(ok&&Math.abs(td-z.d)<z.r+2)td=z.d>0?z.d-z.r-2.5:z.d+z.r+2.5;}
   if(!c.ai.capLock)for(const o of cars){if(o===c)continue;const g=wd(o.s-s);if(g>0&&g<14&&Math.abs(o.d-c.d)<2.4&&o.v<c.v)td=c.d+(o.d>c.d?-3.5:3.5);}
+  if(c.ai.char==='aggr'&&!c.ai.capLock){const o=findAhead(c,12);if(o&&o.v<c.v+3)td=o.d;}
   td=clamp(td,-h+1.8,h-1.8);
   // pure pursuit к точке линии гонки
   const Ld=8+.5*v;worldOf(s+Ld,td,W2);
@@ -739,25 +740,25 @@ function botInput(c,dt){
   return{steer:brake&&Math.abs(steer)>.5?Math.sign(steer)*.5:steer,gas,brake,analog:true};
 }
 const DIFF={
-  easy:  {t:'Лёгкие',  d:'медленнее, стреляют редко', skills:[.95,.94,.93,.93,.92,.91,.9],       aggr:.35,grip:.85,err:.14,e:.14,late:true, react:.7, dodgeT:.25,dodgeO:.55},
-  normal:{t:'Средние', d:'',                         skills:[.99,.98,.97,.965,.96,.955,.95],    aggr:.6, grip:.92,err:.08,e:.08,late:true, react:.45,dodgeT:.5, dodgeO:.75},
-  hard:  {t:'Жёсткие', d:'быстрые, агрессивные, охотятся за тобой', skills:[1.025,1.015,1.005,1,.995,.99,.985], aggr:.85,grip:.97,err:.04,e:.04,late:false,react:.25,dodgeT:.75,dodgeO:.9}
+  easy:  {t:'Лёгкие',  d:'медленнее, стреляют редко', skills:[.90,.88,.86,.84,.82,.80,.78],       aggr:.35,grip:.85,err:.14,e:.14,late:true, react:.7, dodgeT:.25,dodgeO:.55},
+  normal:{t:'Средние', d:'',                         skills:[.96,.945,.93,.915,.90,.88,.86],    aggr:.6, grip:.92,err:.08,e:.08,late:true, react:.45,dodgeT:.5, dodgeO:.75},
+  hard:  {t:'Жёсткие', d:'быстрые, агрессивные, охотятся за тобой', skills:[1.0,.99,.98,.97,.96,.94,.92], aggr:.85,grip:.97,err:.04,e:.04,late:false,react:.25,dodgeT:.75,dodgeO:.9}
 };
 function botItems(c,dt){
   c.ai.itT-=dt;if(c.ai.itT>0)return;c.ai.itT=.2+Math.random()*.3;
-  const A=DIFF[cfg.diff].aggr,R=Math.random;
+  const ch=c.ai.char,A=Math.min(1,DIFF[cfg.diff].aggr*(ch==='aggr'?1.4:ch==='def'?.7:1)),R=Math.random;
   const ahead=findAhead(c,60),far=findAhead(c,140),behind=findBehind(c,40),
     inc=proj.some(p=>p.type==='hound'&&p.target===c)||storms.some(z=>{const g=wd(z.s-c.s);return g>0&&g<45&&Math.abs(c.d-z.d)<z.r+1.5;});
   const pr=t=>t&&t.isPlayer?Math.min(1,A+.15):A;   // по игроку - охотнее
   for(let i=0;i<3;i++){const it=c.slots[i];if(!it)continue;const age=now-it.t;let dir=0;
     switch(it.k){
-      case'repair':if(c.hp<c.maxhp*.55)dir=1;break;
+      case'repair':if(c.hp<c.maxhp*(ch==='def'?.55:.5))dir=1;break;
       case'dome':if(inc||(behind&&c.hp<c.maxhp*.7&&R()<.4))dir=1;break;
       case'pulse':if(inc||cars.some(o=>o!==c&&Math.abs(wd(o.s-c.s))<9&&Math.abs(o.d-c.d)<7)&&R()<.6)dir=1;break;
       case'zap':{const lead=cars.some(o=>o!==c&&o.p>c.p);if(lead&&R()<A)dir=1;else if(!lead&&behind&&R()<.4)dir=-1;}break;
       case'hound':{const fa=findAhead(c,600);if(fa&&R()<pr(fa))dir=1;else if(behind&&R()<.35)dir=-1;}break;
       case'discs':if(ahead&&Math.abs(ahead.d-c.d)<4&&R()<pr(ahead))dir=1;else if(behind&&Math.abs(behind.d-c.d)<4&&R()<.5)dir=-1;break;
-      case'wire':if(behind&&R()<.6)dir=-1;else if(ahead&&R()<.2)dir=1;break;
+      case'wire':if((behind||(ch==='def'&&findBehind(c,40)))&&R()<.6)dir=-1;else if(ahead&&R()<.2&&ch!=='def')dir=1;break;
       case'nitro':if((kMax(c.s,0,80)<.01||age>3)&&R()<.6)dir=1;break;
     }
     if(!dir&&age>6){c.slots[i]=null;addBoost(c,.8,1.25);dbgC.burn++;dbgC['b_'+it.k]=(dbgC['b_'+it.k]||0)+1;break;}
@@ -909,7 +910,11 @@ function collide(){
     if(a.wreckT>0||b.wreckT>0)continue;const g=wd(b.s-a.s);if(Math.abs(g)>4.6)continue;const dd=b.d-a.d;if(Math.abs(dd)>2.15)continue;
     const ov=2.15-Math.abs(dd),sg=Math.sign(dd)||1,ma=a.st.mass,mb=b.st.mass;
     a.d-=sg*ov*mb/(ma+mb);b.d+=sg*ov*ma/(ma+mb);
-    if(Math.abs(dd)<1.3){const rear=g>0?a:b,front=g>0?b:a;if(rear.v>front.v){const dv=rear.v-front.v;rear.v-=dv*.6*front.st.mass/(ma+mb);front.v+=dv*.3*rear.st.mass/(ma+mb);}}
+    if(Math.abs(dd)<1.3){const rear=g>0?a:b,front=g>0?b:a;if(rear.v>front.v){const dv=rear.v-front.v;rear.v-=dv*.6*front.st.mass/(ma+mb);front.v+=dv*.3*rear.st.mass/(ma+mb);
+      if(dv>6&&!(rear.ramCd>now)){rear.ramCd=now+.5;const base=.04*Math.pow(dv-6,2),ramK=rear.ar.id==='pickup'?1.35:1;
+        const dF=Math.min(8,base*(rear.st.mass/front.st.mass)*ramK),dR=Math.min(8,.4*base*(front.st.mass/rear.st.mass));
+        for(const [o,dd_] of [[front,dF],[rear,dR]]){if(dd_>=1&&o.shieldT<=0&&o.invT<=0&&o.wreckT<=0){o.hp-=dd_;if(o.isPlayer)flashEdge();if(o.hp<=0)wreck(o);}}
+        front.lastHitBy=rear;front.lastHitT=now;}}}
   }
 }
 
@@ -979,7 +984,7 @@ function step(dt){
       const st=input.sv;
       inp={steer:st,gas:cfg.gas==='manual'?(input.gas?1:0):1,brake:input.brake,analog:cfg.steer==='slider'};
     }else{inp=botInput(c,dt);if(T.p2p&&c.finished){inp.gas=0;inp.brake=c.vx>1.5;}}   // p2p: после финиша тормозим до остановки
-    if(!c.isPlayer){const g=c.p-player.p;c.ai.rb=g<-120?1.03:g>170?.98:1;}   // ±3 % только вне поля зрения
+    // v5.0: догонялок нет (как в Blur)
     physics(c,dt,inp);
     if(racing&&!c.isPlayer&&!c.finished)botItems(c,dt);
     if(racing&&!c.finished){
@@ -1088,6 +1093,7 @@ function drawMinimap(){
     g.globalAlpha=c.wreckT>0?.35:1;g.beginPath();g.arc(a,b,3.2*d,0,TAU);g.fillStyle='#'+c.edge.toString(16).padStart(6,'0');g.fill();
     if(c===ld){g.beginPath();g.arc(a,b,6*d,0,TAU);g.strokeStyle='#ffb020';g.lineWidth=1.6*d;g.stroke();}}
   g.globalAlpha=1;
+  for(const z of storms){if(z.dead)continue;const gg=wd(z.s-player.s);if(gg<0||gg>200)continue;const w=worldOf(z.s,z.d,{}),[za,zb]=mmXY(w.x,w.z);g.beginPath();g.arc(za,zb,Math.max(3,z.r*mm.sc)*d,0,TAU);g.fillStyle=now<z.tAct?'rgba(127,216,255,.35)':'rgba(232,247,255,.8)';g.fill();}
   const [a,b]=mmXY(player.x,player.z),fu=mmU(Math.cos(player.psi),Math.sin(player.psi)),fv=mmV(Math.cos(player.psi),Math.sin(player.psi)),s=7*d;
   g.beginPath();g.moveTo(a+fu*s,b+fv*s);g.lineTo(a-fu*s*.6-fv*s*.55,b-fv*s*.6+fu*s*.55);g.lineTo(a-fu*s*.6+fv*s*.55,b-fv*s*.6-fu*s*.55);g.closePath();
   g.fillStyle='#fff';g.fill();g.strokeStyle=player===ld?'#ffb020':'#22e5ff';g.lineWidth=1.6*d;g.stroke();
