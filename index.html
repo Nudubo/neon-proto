@@ -368,6 +368,7 @@ function makeCarMesh(ar,edge,isPlayer){
   glow.rotation.x=-Math.PI/2;glow.position.y=.04;g.add(glow);
   const sh=new THREE.Mesh(new THREE.SphereGeometry(3,14,8),new THREE.MeshBasicMaterial({color:0x5cf2c0,wireframe:true,transparent:true,opacity:.55}));
   sh.position.y=1;sh.visible=false;g.add(sh);
+  g.rotation.order='YZX';   // сначала крен (подрыв ракетой), потом наклон по склону, потом курс
   scene.add(g);
   return{g,sh};
 }
@@ -391,6 +392,7 @@ const cfg=Object.assign({scheme:'A',steer:'buttons',track:'long',laps:3,car:'sed
 if(cfg.scheme==='C')cfg.scheme='A';if(!cfg.gas)cfg.gas='manual';if(cfg.sens===undefined)cfg.sens=.35;
 if(!cfg.diff)cfg.diff='hard';
 let cars=[],player=null,proj=[],hazards=[],caps=[],fx=[];
+let camShake=0;
 let state='menu',raceT=0,countT=0,lapStartT=0,lapTimes=[],leaderChanges=0,lastLeader=null,stormCam=0,camSteer=0,camUp=0;
 let met=null;
 const input={left:false,right:false,brake:false,gas:false,slider:0,sliderOn:false,sv:0};
@@ -441,6 +443,22 @@ function flameFx(c){const o=worldOf(c.s-4,c.d,{});const m=new THREE.Mesh(new THR
 function ringFx(c,color){const o=worldOf(c.s,c.d,{});const m=new THREE.Mesh(new THREE.RingGeometry(1,1.6,24),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.8,side:THREE.DoubleSide}));
   m.position.set(o.x,o.y+.3,o.z);m.rotation.x=-Math.PI/2;scene.add(m);fx.push({m,t:.4,grow:14});}
 
+function explFx(o,pow){   // взрыв: огненный шар, белая вспышка, кольцо, осколки
+  const w=worldOf(o.s,o.d,{}),y=w.y+1.2;
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(1.6,12,8),new THREE.MeshBasicMaterial({color:0xff8a30,transparent:true,opacity:.95}));ball.position.set(o.x,y,o.z);scene.add(ball);fx.push({m:ball,t:.5,grow:9*pow});
+  const fl=new THREE.Mesh(new THREE.SphereGeometry(1.1,10,6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:1}));fl.position.set(o.x,y,o.z);scene.add(fl);fx.push({m:fl,t:.22,grow:14*pow});
+  ringFx(o,0xff3b5c);
+  const pts=[];for(let i=0;i<14*pow;i++){const a=Math.random()*TAU,e=Math.random()*1.2,L=3+Math.random()*5*pow;pts.push(new THREE.Vector3(o.x,y,o.z),new THREE.Vector3(o.x+Math.cos(a)*Math.cos(e)*L,y+Math.sin(e)*L,o.z+Math.sin(a)*Math.cos(e)*L));}
+  const db=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffd27a,transparent:true}));scene.add(db);fx.push({m:db,t:.4,grow:3});
+}
+function blast(o,pow,att){   // v4.4 подрыв ракетой: подбросило с переворотом, скорость почти в ноль, без газа и руля ~0,9 с, разворот
+  explFx(o,pow);dbgC.blast=(dbgC.blast||0)+1;dbgC.lastBlast={car:o.ar.id,vBefore:+o.v.toFixed(1)};
+  o.v=Math.max(2,o.v*(pow>=1?.3:.6));o.noGasT=Math.max(o.noGasT||0,.9*pow);o.steerMulT=Math.max(o.steerMulT||0,.9*pow);
+  o.r=(o.r||0)+(Math.random()<.5?-1:1)*1.8*pow;o.stab2T=0;
+  o.hopD=o.hopT=.9*pow;o.hopH=3.4*pow;o.hopDir=Math.random()<.5?-1:1;
+  if(o.isPlayer){camShake=.5*pow;toast(pow>=1?'Гончая подорвала тебя!':'Ракета в тебя!');}
+  else if(att&&att.isPlayer)toast('Попал! '+o.ar.name.split(' ')[1]+' подорван');
+}
 let useCount=0;const dbgC={pick:0,burn:0};
 function takeCharge(c,i){const it=c.slots[i];if(it.k==='discs'&&(it.n===undefined?3:it.n)>1)it.n=(it.n===undefined?3:it.n)-1;else c.slots[i]=null;}   // Диски: 3 выстрела по одному
 function pulse(c){   // Импульс: волна вокруг машины - расталкивает соседей и сбивает снаряды и ловушки рядом
@@ -551,7 +569,7 @@ function updProj(dt){
           const nx=findAhead(t,600);   // обманули: ракета проскакивает и уходит на того, кто впереди
           if(t.isPlayer)toast(nx?'Обманул Гончую - она ушла вперёд!':'Увернулся от Гончей!');
           if(nx){p.target=nx;p.checked=false;p.s=mod(t.s+4,T.L);}else{p.target=null;p.vd=(p.d>t.d?6:-6);p.life=1.2;}}}
-        if(p.target&&Math.abs(gap)<1.6&&Math.abs(t.d-p.d)<1.6){hit(t,35,1.2,p.owner);killProj(p);continue;}
+        if(p.target&&Math.abs(gap)<1.6&&Math.abs(t.d-p.d)<1.6){const r_=hit(t,35,1.2,p.owner);if(r_==='hit')blast(t,1,p.owner);else explFx(t,.5);killProj(p);continue;}
       }else{p.target=null;if(!p.vs||p.vs<20)p.vs=40;}
       p.s+=p.vs*dt;p.d+=(p.vd||0)*dt;
     }else{ // disc
@@ -559,7 +577,7 @@ function updProj(dt){
       {const e=hwAt(p.s)+shAt(p.s)-.6;if(Math.abs(p.d)>e){if(p.bounce>0){p.bounce--;p.vd=-p.vd;p.d=Math.sign(p.d)*e;}else{killProj(p);continue;}}}
       let gone=false;
       for(const o of cars){if(o.wreckT>0)continue;if(o===p.owner&&p.age<.4)continue;
-        if(Math.abs(wd(o.s-p.s))<2.6&&Math.abs(o.d-p.d)<2){if(hit(o,p.dmg||15,.7,p.owner)==='hit')o.v*=(p.type==='shell'?.7:.9);killProj(p);gone=true;break;}}
+        if(Math.abs(wd(o.s-p.s))<2.6&&Math.abs(o.d-p.d)<2){if(hit(o,p.dmg||15,.7,p.owner)==='hit'){if(p.type==='shell')blast(o,.6,p.owner);else o.v*=.9;}killProj(p);gone=true;break;}}
       if(gone)continue;
       for(const q of proj){if(q!==p&&!q.dead&&(q.type==='hound'||q.type==='shell')&&q.owner!==p.owner&&Math.abs(wd(q.s-p.s))<2.5&&Math.abs(q.d-p.d)<2){killProj(q);killProj(p);gone=true;break;}}   // диск сбивает ракету
       if(gone)continue;
@@ -720,6 +738,7 @@ function physics(c,dt,inp){
   if(c.d!==c._d){const th=T.th[c.si];c.x+=-Math.sin(th)*(c.d-c._d);c.z+=Math.cos(th)*(c.d-c._d);}
   c.boostT-=dt;if(c.boostT<=0){c.boostT=0;c.boostP=1;}
   c.slowT=Math.max(0,c.slowT-dt);c.shieldT=Math.max(0,c.shieldT-dt);c.invT=Math.max(0,c.invT-dt);c.wallCd-=dt;
+  c.hopT=Math.max(0,(c.hopT||0)-dt);
   c.noGasT=Math.max(0,(c.noGasT||0)-dt);c.steerMulT=Math.max(0,(c.steerMulT||0)-dt);c.stab2T=Math.max(0,c.stab2T-dt);
   if(c.airBrakeT>0)c.airBrakeT-=dt;
   if(c.kick){const th=T.th[c.si],nx=-Math.sin(th),nz=Math.cos(th),cp=Math.cos(c.psi),sp=Math.sin(c.psi);   // боковой импульс (Импульс)
@@ -743,7 +762,8 @@ function physics(c,dt,inp){
     let dl=c.dl;if(Math.abs(beta)>2*DEG)dl+=.6*beta*assist*2;   // автоконтрруль: колёса к вектору скорости (сила 50 % у игрока; знак под нашу систему координат)
     let Fzf=P.Fzf0-P.m*c.axf*P.h/P.L,Fzr=P.Fzr0+P.m*c.axf*P.h/P.L;Fzf=Math.max(Fzf,.15*P.Fzf0);Fzr=Math.max(Fzr,.15*P.Fzr0);
     const roll=1-.10*P.h*Math.abs(c.ayf)/G;
-    const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?.55:1),muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?.55:1);
+    const gD=c.shieldT>0?1.1:1;   // v4.4 под Куполом +10 % сцепления: вход в поворот мягче (по ощущениям пользователя от Blur)
+    const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?.55:1)*gD,muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?.55:1)*gD;
     const vxs=Math.max(c.vx,4);
     const aF=dl-Math.atan2(c.vy+P.a*c.r,vxs),aR=-Math.atan2(c.vy-P.b*c.r,vxs);
     const Fy0F=muF*Fzf*tireF(aF,P.apFr*(offF?1.6:1),P.s),Fy0R=muR*Fzr*tireF(aR,P.apRr*(offR?1.6:1),P.s);
@@ -901,6 +921,7 @@ function syncMeshes(){
   for(const c of cars){
     worldOf(c.s,c.d,W1);c.mesh.position.set(c.x,W1.y,c.z);
     c.mesh.rotation.y=-c.psi;c.mesh.rotation.z=Math.atan(W1.sl);
+    if(c.hopT>0){const k=1-c.hopT/c.hopD;c.mesh.position.y+=c.hopH*Math.sin(Math.PI*k);c.mesh.rotation.x=c.hopDir*TAU*k;}else c.mesh.rotation.x=0;   // подрыв: подбросило и крутануло через бок
     c.mesh.visible=c.wreckT>0?(Math.floor(now*12)%2===0):(c.invT>0?(Math.floor(now*10)%3!==0):true);
     c.shMesh.visible=c.shieldT>0;
   }
@@ -915,7 +936,9 @@ function syncMeshes(){
   const fx_=Math.cos(yaw),fz_=Math.sin(yaw);W1.x=player.x;W1.z=player.z;
   const tp=new THREE.Vector3(W1.x-fx_*back,Math.max(py0,yBack)+CP.h+camUp,W1.z-fz_*back),tl=new THREE.Vector3(W1.x+fx_*CP.l,yFwd,W1.z+fz_*CP.l);
   if(!camInit){camPos.copy(tp);camLook.copy(tl);camInit=true;}
-  camPos.lerp(tp,.14);camLook.lerp(tl,.2);camera.position.copy(camPos);camera.lookAt(camLook);
+  camPos.lerp(tp,.14);camLook.lerp(tl,.2);camera.position.copy(camPos);
+  if(camShake>0){camShake=Math.max(0,camShake-1/60);const a=camShake*2.2;camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a;camera.position.z+=(Math.random()-.5)*a;}   // тряска при подрыве
+  camera.lookAt(camLook);
   const tf=66+14*clamp(player.v/player.ph.vmax,0,1)+3*clamp(player.axf/G,0,1)+(player.boostT>0?4:0);camera.fov+=(tf-camera.fov)*.08;camera.updateProjectionMatrix();
 }
 
@@ -1129,7 +1152,7 @@ function frame(t){
   if(hudOn){compositeMirror();drawMinimap();}
   requestAnimationFrame(frame);
 }
-window.__dbg=()=>({mir:mir.r&&{w:Math.round(mir.r.w),h:Math.round(mir.r.h)},mm:!!mm.bg&&{w:$('mmap').width,h:$('mmap').height,rot:mm.rot},mirTxt:$('mirTxt').textContent,L:Math.round(T.L),t:+raceT.toFixed(1),uses:useCount,dbgC,leaderChanges,storms:storms.length,proj:proj.length,haz:hazards.length,cars:cars.map(c=>({me:c.isPlayer,car:c.ar.id,p:Math.round(c.p),v:+c.v.toFixed(1),hp:Math.round(c.hp),sl:c.slots.map(s=>s?s.k:'-').join(','),wr:c.wreckT>0}))});
+window.__fire=(k,dir)=>{player.slots[0]={k,t:now};playerFire(dir);};window.__dbg=()=>({mir:mir.r&&{w:Math.round(mir.r.w),h:Math.round(mir.r.h)},mm:!!mm.bg&&{w:$('mmap').width,h:$('mmap').height,rot:mm.rot},mirTxt:$('mirTxt').textContent,L:Math.round(T.L),t:+raceT.toFixed(1),uses:useCount,dbgC,leaderChanges,storms:storms.length,proj:proj.length,haz:hazards.length,cars:cars.map(c=>({me:c.isPlayer,car:c.ar.id,p:Math.round(c.p),v:+c.v.toFixed(1),hp:Math.round(c.hp),sl:c.slots.map(s=>s?s.k:'-').join(','),wr:c.wreckT>0}))});
 renderMenu();resize();requestAnimationFrame(frame);
 })();
 </script>
