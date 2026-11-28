@@ -182,15 +182,16 @@ const ITEMS={
   repair:{name:'Ремкомплект', icon:'✚',  color:0x7dff6a, def:true},
   discs: {name:'Диски ×3',    icon:'⁂',  color:0xff5fa2, def:false},
   wire:  {name:'Растяжка',    icon:'≋',  color:0xff7a3d, def:false},
-  hound: {name:'Гончая',      icon:'➤',  color:0xff3b5c, def:false}
+  hound: {name:'Гончая',      icon:'➤',  color:0xff3b5c, def:false},
+  pulse: {name:'Импульс',     icon:'✺',  color:0xb388ff, def:true}
 };
 const IKEYS=Object.keys(ITEMS);
-const WEIGHT={zap:1,nitro:1.3,dome:1,repair:.9,discs:1.3,wire:1.1,hound:1};
+const WEIGHT={zap:1,nitro:1.3,dome:1,repair:.9,discs:1.3,wire:1.1,hound:1,pulse:1};
 function rollItem(){let t=0;for(const k of IKEYS)t+=WEIGHT[k];let r=Math.random()*t;for(const k of IKEYS){r-=WEIGHT[k];if(r<=0)return k;}return 'nitro';}
 
 /* ---------- машины: 4 стата 1-5, сумма 12 ---------- */
 const ARCH=[
-  {id:'super', name:'Ardenza Vampa',   S:5,A:3,H:3,D:1, note:'суперкар: быстрый, хрупкий', look:{len:4.5,wid:2.0,hei:.95,cab:.38,cabX:-.25}},
+  {id:'super', name:'Ardenza Vampa',   S:5,A:4,H:1,D:2, note:'суперкар: ракета на прямой, ад в поворотах', look:{len:4.5,wid:2.0,hei:.95,cab:.38,cabX:-.25}},
   {id:'muscle',name:'Rourke Brawler',  S:4,A:4,H:1,D:3, note:'маслкар: в поворот заносом', drift:1.25, look:{len:4.9,wid:2.0,hei:1.1,cab:.4,cabX:-.35}},
   {id:'hatch', name:'Volker Jolt',     S:2,A:3,H:5,D:2, note:'хот-хэтч: связки поворотов', look:{len:3.9,wid:1.85,hei:1.35,cab:.55,cabX:-.3}},
   {id:'sedan', name:'Varnholt Regent', S:3,A:3,H:3,D:3, note:'бизнес-седан: баланс',       look:{len:4.9,wid:1.9,hei:1.25,cab:.5,cabX:-.1}},
@@ -202,7 +203,7 @@ function statsOf(a){return{
   acc:17+(a.A-3)*3.5,
   steer:1.05*(1+(a.H-3)*.12),          // крутые повороты требуют дрифта у неповоротливых
   hp:70+(a.D-1)*15,                    // 70..130
-  grip:19+(a.H-3)*2,                   // предел бокового ускорения, м/с²: на скорости крутой поворот требует тормоза или дрифта
+  grip:19+(a.H-3)*2.6,                   // предел бокового ускорения, м/с²: на скорости крутой поворот требует тормоза или дрифта
   mass:(1+(a.D-3)*.18)*(a.ram||1),
   drift:a.drift||1};}
 
@@ -385,7 +386,7 @@ function setCapMesh(c){const o=worldOf(c.s,c.d,{});c.mesh.position.set(o.x,o.y+1
 function addBoost(c,t,p){if(c.boostT<=0)c.boostP=1;c.boostT=Math.max(c.boostT,t);c.boostP=Math.max(c.boostP,p);}
 function hit(o,dmg,slow,att){
   if(o.wreckT>0||o.invT>0||o.finished)return'immune';
-  if(o.shieldT>0){o.shieldCap-=dmg;addBoost(o,.6,1.18);if(o.shieldCap<=0)o.shieldT=0;if(o.isPlayer)toast('Купол отбил удар');return'blocked';}
+  if(o.shieldT>0){if(o.isPlayer)toast('Купол отбил удар');return'blocked';}
   o.hp-=dmg;o.slowT=Math.max(o.slowT,slow);
   if(att&&att.isPlayer)met.hitsDealt++;
   if(o.isPlayer)flashEdge();
@@ -407,23 +408,31 @@ function ringFx(c,color){const o=worldOf(c.s,c.d,{});const m=new THREE.Mesh(new 
   m.position.set(o.x,o.y+.3,o.z);m.rotation.x=-Math.PI/2;scene.add(m);fx.push({m,t:.4,grow:14});}
 
 let useCount=0;const dbgC={pick:0,burn:0};
+function takeCharge(c,i){const it=c.slots[i];if(it.k==='discs'&&(it.n===undefined?3:it.n)>1)it.n=(it.n===undefined?3:it.n)-1;else c.slots[i]=null;}   // Диски: 3 выстрела по одному
+function pulse(c){   // Импульс: волна вокруг машины - расталкивает соседей и сбивает снаряды и ловушки рядом
+  ringFx(c,0xb388ff);ringFx(c,0xffffff);
+  for(const o of cars){if(o===c)continue;const g=wd(o.s-c.s),dd=o.d-c.d;if(Math.abs(g)<12&&Math.abs(dd)<10){if(hit(o,15,.5,c)==='hit'){o.v*=.85;o.d+=Math.sign(dd||1)*5;}}}
+  for(const p of proj){if(p.owner!==c&&!p.dead&&Math.abs(wd(p.s-c.s))<15&&Math.abs(p.d-c.d)<10)killProj(p);}
+  for(const h of hazards){if(!h.dead&&Math.abs(wd(h.s-c.s))<15&&Math.abs(h.d-c.d)<10)killHaz(h);}
+}
 function useItem(c,k,dir){
   useCount++;
   switch(k){
     case'nitro':
       if(dir>0)addBoost(c,2.5,1.38);
-      else{addBoost(c,1.25,1.2);flameFx(c);for(const o of cars){if(o===c)continue;const dd=wd(o.s-c.s);if(dd<0&&dd>-9&&Math.abs(o.d-c.d)<3){if(hit(o,10,.6,c)==='hit')o.v*=.85;}}}
+      else{c.airBrakeT=.6;c.boostT=0;ringFx(c,0x40e0ff);if(c.isPlayer)toast('Воздушный тормоз');}
       break;
-    case'dome':c.shieldT=4;c.shieldCap=40;break;
+    case'dome':c.shieldT=5;break;
+    case'pulse':pulse(c);break;
     case'repair':c.hp=Math.min(c.maxhp+20,c.hp+50);ringFx(c,0x7dff6a);break;
     case'discs':{const e=hwAt(c.s)+shAt(c.s)-1;
       const tg=dir>0?findAhead(c,90):findBehind(c,60);let aim=0;   // наведение: залп уходит в сторону ближайшей цели
       if(tg){const gap=Math.abs(wd(tg.s-c.s));aim=clamp((tg.d-c.d)/Math.max(.3,gap/55),-12,12);}
-      for(let i=0;i<3;i++)proj.push(mkProj('disc',c,{s:c.s+dir*3,d:clamp(c.d+(i-1)*.9,-e,e),vs:dir>0?c.v+55:c.v-60,vd:(i-1)*1.0+aim,bounce:1,life:3,delay:i*.07}));}break;
+      proj.push(mkProj('disc',c,{s:c.s+dir*3,d:clamp(c.d,-e,e),vs:dir>0?c.v+60:c.v-60,vd:aim,bounce:0,life:3,dmg:15}));}break;
     case'wire':{const h=mkHaz(c,dir>0?c.s+30:c.s-5,c.d);h.fwd=dir>0;hazards.push(h);}break;
     case'hound':
       if(dir>0){const t=findAhead(c,600);proj.push(mkProj('hound',c,{s:c.s+3,d:c.d,vs:c.v+15,vd:0,life:16,target:t}));}
-      else proj.push(mkProj('guard',c,{s:c.s-5,d:c.d,vs:0,vd:0,life:5}));
+      else proj.push(mkProj('shell',c,{s:c.s-4,d:c.d,vs:c.v-55,vd:0,bounce:0,life:3,dmg:30}));
       break;
     case'zap':if(dir>0)fireStorm(c);else fireWall(c);break;
   }
@@ -457,7 +466,7 @@ function fireWall(c){
 }
 function stormHit(o,z){
   if(o.wreckT>0||o.invT>0||o.finished)return;
-  if(o.shieldT>0){o.shieldCap-=20;if(o.shieldCap<=0)o.shieldT=0;if(o.isPlayer)toast('Купол принял удар грозы');return;}
+  if(o.shieldT>0){o.shieldT=0;if(o.isPlayer)toast('Гроза сбила Купол');return;}
   const rep=o.lastStorm&&now-o.lastStorm<2;o.lastStorm=now;
   let mult,dmg;if(z.kind==='fwd'){mult=rep?.7:.45;dmg=rep?10:18;}else{mult=.6;dmg=12;}
   o.v=z.kind==='fwd'?Math.max(Math.min(o.v,12),o.v*mult):o.v*mult;
@@ -481,8 +490,8 @@ function updStorms(dt){
 }
 
 /* ---------- снаряды и ловушки ---------- */
-const PGEO={disc:new THREE.CylinderGeometry(.55,.55,.18,12),hound:new THREE.ConeGeometry(.45,1.6,8),guard:new THREE.TorusGeometry(.8,.12,6,16)};
-const PCOL={disc:0xff5fa2,hound:0xff3b5c,guard:0xff3b5c};
+const PGEO={disc:new THREE.CylinderGeometry(.6,.6,.2,12),hound:new THREE.ConeGeometry(.9,3.2,10),shell:new THREE.ConeGeometry(.9,3.2,10),guard:new THREE.TorusGeometry(.8,.12,6,16)};
+const PCOL={disc:0xff5fa2,hound:0xff2244,shell:0xff2244,guard:0xff3b5c};
 function mkProj(type,owner,o){const m=new THREE.Mesh(PGEO[type],new THREE.MeshBasicMaterial({color:PCOL[type]}));scene.add(m);return Object.assign({type,owner,m,age:0},o);}
 function mkHaz(owner,s,d){
   const g=new THREE.Group();const beam=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,8.4),new THREE.MeshBasicMaterial({color:0xff7a3d}));beam.position.y=.7;g.add(beam);
@@ -503,7 +512,7 @@ function updProj(dt){
         const gap=wd(t.s-p.s);const rel=Math.sign(gap)||1;const relV=22+Math.min(60,Math.abs(gap)*.1);p.vs=t.v+relV*rel;   // издалека летит быстрее
         p.d+=clamp(t.d-p.d,-9*dt,9*dt);
         const eta=Math.abs(gap)/relV;
-        if(t.isPlayer&&eta<1.1)warnHound(eta);
+        if(t.isPlayer&&eta<1.6)warnHound(eta);
         if(eta<.5&&!p.checked){p.checked=true;if(t.drift&&Math.abs(t.steer)>.55){
           const nx=findAhead(t,600);   // обманули: ракета проскакивает и уходит на того, кто впереди
           if(t.isPlayer)toast(nx?'Обманул Гончую - она ушла вперёд!':'Увернулся от Гончей!');
@@ -516,14 +525,16 @@ function updProj(dt){
       {const e=hwAt(p.s)+shAt(p.s)-.6;if(Math.abs(p.d)>e){if(p.bounce>0){p.bounce--;p.vd=-p.vd;p.d=Math.sign(p.d)*e;}else{killProj(p);continue;}}}
       let gone=false;
       for(const o of cars){if(o.wreckT>0)continue;if(o===p.owner&&p.age<.4)continue;
-        if(Math.abs(wd(o.s-p.s))<2.6&&Math.abs(o.d-p.d)<2){if(hit(o,15,.7,p.owner)==='hit')o.v*=.92;killProj(p);gone=true;break;}}
+        if(Math.abs(wd(o.s-p.s))<2.6&&Math.abs(o.d-p.d)<2){if(hit(o,p.dmg||15,.7,p.owner)==='hit')o.v*=(p.type==='shell'?.7:.9);killProj(p);gone=true;break;}}
+      if(gone)continue;
+      for(const q of proj){if(q!==p&&!q.dead&&(q.type==='hound'||q.type==='shell')&&q.owner!==p.owner&&Math.abs(wd(q.s-p.s))<2.5&&Math.abs(q.d-p.d)<2){killProj(q);killProj(p);gone=true;break;}}   // диск сбивает ракету
       if(gone)continue;
       for(const h of hazards){if(!h.dead&&Math.abs(wd(h.s-p.s))<2&&Math.abs(h.d-p.d)<4.3){killHaz(h);killProj(p);gone=true;break;}}
       if(gone)continue;
     }
     p.s=mod(p.s,T.L);
     const o=worldOf(p.s,p.d,{});p.m.position.set(o.x,o.y+(p.type==='guard'?2.2:1),o.z);
-    if(p.type==='hound'){p.m.rotation.set(0,0,0);p.m.rotation.z=-Math.PI/2;p.m.rotation.y=-o.th+(p.vs<0?Math.PI:0);}
+    if(p.type==='hound'||p.type==='shell'){p.m.rotation.set(0,0,0);p.m.rotation.z=-Math.PI/2;p.m.rotation.y=-o.th+(p.vs<0?Math.PI:0);}
     else p.m.rotation.y+=dt*8;
   }
   proj=proj.filter(p=>!p.dead);
@@ -549,14 +560,14 @@ function give(c,k){
   if(!c.isPlayer)dbgC.pick++;
   const i=c.slots.indexOf(null);
   if(i<0){addBoost(c,.8,1.25);if(c.isPlayer){met.autoBurn++;toast('Слоты полны: '+ITEMS[k].name+' сожжено в разгон');}return;}
-  c.slots[i]={k,t:now};if(c.isPlayer){met.picked++;if(cfg.scheme==='A')smartSort(c);else if(!c.slots[c.active])c.active=i;}
+  c.slots[i]={k,t:now,n:k==='discs'?3:undefined};if(c.isPlayer){met.picked++;if(cfg.scheme==='A')smartSort(c);else if(!c.slots[c.active])c.active=i;}
 }
 function pickIndex(c){if(cfg.scheme==='A'||!c.isPlayer){compact(c);return c.slots[0]?0:-1;}
   if(c.slots[c.active])return c.active;const i=c.slots.findIndex(Boolean);if(i>=0)c.active=i;return i;}
 function playerFire(dir){
   if(state!=='race'||player.wreckT>0||player.finished)return;
   if(cfg.scheme==='A')smartSort(player);
-  const i=pickIndex(player);if(i<0)return;const it=player.slots[i];player.slots[i]=null;
+  const i=pickIndex(player);if(i<0)return;const it=player.slots[i];takeCharge(player,i);
   met.used++;met.delays.push(now-it.t);met.lastCtl=now;
   useItem(player,it.k,dir);
   if(cfg.scheme==='A')smartSort(player);else{const j=player.slots.findIndex(Boolean);if(!player.slots[player.active]&&j>=0)player.active=j;}
@@ -623,6 +634,7 @@ function botItems(c,dt){
     switch(it.k){
       case'repair':if(c.hp<c.maxhp*.55)dir=1;break;
       case'dome':if(inc||(behind&&c.hp<c.maxhp*.7&&R()<.4))dir=1;break;
+      case'pulse':if(inc||cars.some(o=>o!==c&&Math.abs(wd(o.s-c.s))<9&&Math.abs(o.d-c.d)<7)&&R()<.6)dir=1;break;
       case'zap':{const lead=cars.some(o=>o!==c&&o.p>c.p);if(lead&&R()<A)dir=1;else if(!lead&&behind&&R()<.4)dir=-1;}break;
       case'hound':{const fa=findAhead(c,600);if(fa&&R()<pr(fa))dir=1;else if(behind&&R()<.35)dir=-1;}break;
       case'discs':if(ahead&&Math.abs(ahead.d-c.d)<4&&R()<pr(ahead))dir=1;else if(behind&&Math.abs(behind.d-c.d)<4&&R()<.5)dir=-1;break;
@@ -630,7 +642,7 @@ function botItems(c,dt){
       case'nitro':if((kMax(c.s,0,80)<.01||age>3)&&R()<.6)dir=1;break;
     }
     if(!dir&&age>6){c.slots[i]=null;addBoost(c,.8,1.25);dbgC.burn++;dbgC['b_'+it.k]=(dbgC['b_'+it.k]||0)+1;break;}
-    if(dir){c.slots[i]=null;useItem(c,it.k,dir);break;}
+    if(dir){takeCharge(c,i);useItem(c,it.k,dir);break;}
   }
 }
 
@@ -640,6 +652,7 @@ function physics(c,dt,inp){
   c.boostT-=dt;if(c.boostT<=0){c.boostT=0;c.boostP=1;}
   c.slowT=Math.max(0,c.slowT-dt);c.shieldT=Math.max(0,c.shieldT-dt);c.invT=Math.max(0,c.invT-dt);c.wallCd-=dt;
   c.noGasT=Math.max(0,(c.noGasT||0)-dt);c.steerMulT=Math.max(0,(c.steerMulT||0)-dt);
+  if(c.airBrakeT>0){c.airBrakeT-=dt;c.v=Math.max(8,c.v-40*dt);}   // воздушный тормоз (Форсаж назад)
   sampleAt(c.s,S1);
   const hwC=T.hw[idxAt(c.s)],shC=T.sh[idxAt(c.s)],off=Math.abs(c.d)>hwC;c.offroad=off;   // обочина
   if(c.noGasT>0)inp={steer:inp.steer*.6,gas:false,brake:false,analog:inp.analog};else if(c.steerMulT>0)inp.steer*=.6;
@@ -649,7 +662,7 @@ function physics(c,dt,inp){
   else{if(c.drift&&c.driftCharge>.7)addBoost(c,.5+Math.min(c.driftCharge,2)*.25,1.22);c.drift=false;c.driftCharge=0;}
   let sr=c.st.steer*(c.drift?1.65*c.st.drift:1)*clamp(c.v/12,.3,1);
   let yaw=c.steer*sr;
-  const maxYaw=c.st.grip*(off?.75:1)*(c.drift&&!off?1.35*c.st.drift:1)/Math.max(c.v,1);   // сцепление: на скорости руль «не держит»
+  const maxYaw=c.st.grip*(off?.75:1)*(c.airBrakeT>0?1.3:1)*(c.drift&&!off?1.35*c.st.drift:1)/Math.max(c.v,1);   // сцепление: на скорости руль «не держит»
   if(Math.abs(yaw)>maxYaw){yaw=Math.sign(yaw)*maxYaw;c.v-=(c.drift?2:5)*dt;c.slide=true;}else c.slide=false;
   const sdot=c.v*Math.cos(c.a)/Math.max(.35,1-S1.k*c.d);   // внутренний радиус короче, внешний длиннее
   c.a+=(yaw-sdot*S1.k)*dt;
@@ -668,7 +681,10 @@ function physics(c,dt,inp){
   c.v=Math.max(0,c.v);
   c.p+=c.v*Math.cos(c.a)/Math.max(.35,1-S1.k*c.d)*dt;c.d+=c.v*Math.sin(c.a)*dt;
   const lim=hwC+shC-1.1;
-  if(Math.abs(c.d)>lim){c.d=Math.sign(c.d)*lim;c.a*=.25;if(c.wallCd<=0){c.v*=.86;c.wallCd=.35;if(c.isPlayer){met.wall++;if(now-met.lastCtl<1)met.wallAfter++;}}}
+  if(Math.abs(c.d)>lim){const vn=c.v*Math.abs(Math.sin(c.a));c.d=Math.sign(c.d)*lim;c.a*=.25;
+    if(c.wallCd<=0){c.v*=vn>7?.7:.86;c.wallCd=.35;
+      if(vn>7){const dmg=Math.min(30,Math.round((vn-7)*3));if(hit(c,dmg,0,null)==='hit'&&c.isPlayer)toast('Лбом в стену: -'+dmg);}   // вдоль борта боком - без урона
+      if(c.isPlayer){met.wall++;if(now-met.lastCtl<1)met.wallAfter++;}}}
 }
 function collide(){
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j];
@@ -788,12 +804,12 @@ function warnHound(eta){warnT=.15;$('warn').textContent='ГОНЧАЯ! '+(eta<.5
 function flashEdge(){edgeT=.35;}
 let slotSig='';
 function renderSlots(force){
-  const sig=cfg.scheme+player.slots.map(s=>s?s.k+(s.manual?'m':''):'-').join(',')+player.active;
+  const sig=cfg.scheme+player.slots.map(s=>s?s.k+(s.n||'')+(s.manual?'m':''):'-').join(',')+player.active;
   if(!force&&sig===slotSig)return;slotSig=sig;
   const el=$('strip');let h='';
   player.slots.forEach((s,i)=>{const cls=['slot'];if(!s)cls.push('empty');
     if(cfg.scheme==='A'&&i===0&&s)cls.push('first');if(cfg.scheme!=='A'&&i===player.active&&s)cls.push('act');
-    h+='<div class="'+cls.join(' ')+'" data-i="'+i+'">'+(s?ITEMS[s.k].icon:'·')+'<small>'+(s?ITEMS[s.k].name:'')+'</small></div>';});
+    h+='<div class="'+cls.join(' ')+'" data-i="'+i+'">'+(s?ITEMS[s.k].icon:'·')+(s&&s.k==='discs'?'<sup>'+(s.n===undefined?3:s.n)+'</sup>':'')+'<small>'+(s?ITEMS[s.k].name:'')+'</small></div>';});
   el.innerHTML=h;
   const i=pickIndexPeek();const ic=i>=0?ITEMS[player.slots[i].k].icon:'';
   $('upIco').textContent=ic;$('dnIco').textContent=ic;
