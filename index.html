@@ -42,6 +42,8 @@ h2{font-family:var(--display);font-size:13px;letter-spacing:.12em;text-transform
 .opt:focus-visible,.btn:focus-visible{outline:2px solid var(--mag);outline-offset:2px}
 .opt strong{display:block;font-family:var(--display);font-size:14px;margin-bottom:2px}
 .opt span{color:var(--muted);font-size:12px;line-height:1.35}
+.trkGrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.opt.trk img{display:block;width:100%;height:auto;aspect-ratio:32/17;border-radius:8px;background:#0b0a13;margin-bottom:6px}
 .cars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media (max-width:560px){.cars{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stat{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:3px}
@@ -167,7 +169,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
         <h2 style="margin-top:12px">Камера</h2><div class="row" id="optCam"></div>
         <h2 style="margin-top:12px">Экран</h2><div class="row" id="optView"></div>
         <h2 style="margin-top:12px">Машин в гонке</h2><div class="row" id="optField"></div>
-        <h2 style="margin-top:12px">Трасса и круги</h2><div class="row" id="optTrack"></div><div class="row" id="optLaps" style="margin-top:8px"></div></div>
+        <h2 style="margin-top:12px">Трасса и круги <span style="text-transform:none;letter-spacing:0">(цвет схемы - высота: голубой низ, розовый верх; белая точка - старт/финиш, зелёная - старт спринта, жёлтые - трамплины)</span></h2><div class="row" id="optTrack"></div><div class="row" id="optLaps" style="margin-top:8px"></div></div>
     </div>
     <div><h2>Машина</h2><div class="cars" id="optCar"></div></div>
     <div class="row" style="align-items:center;gap:14px"><button class="btn" id="startBtn">СТАРТ</button><span class="sub" id="estTxt"></span></div>
@@ -1228,6 +1230,26 @@ const SCHEMES={
 function optBtn(label,desc,pressed,fn){const b=document.createElement('button');b.className='opt';b.type='button';b.setAttribute('aria-pressed',pressed?'true':'false');
   b.innerHTML='<strong>'+label+'</strong>'+(desc?'<span>'+desc+'</span>':'');b.addEventListener('click',fn);return b;}
 function pips(n){let h='<div class="pips">';for(let i=1;i<=5;i++)h+='<i class="'+(i<=n?'on':'')+'"></i>';return h+'</div>';}
+const thumbs={};
+function trackThumb(id){   // схема трассы: контур с шириной, цвет = высота (голубой низ → розовый верх), старт, финиш, мосты поверх
+  if(thumbs[id])return thumbs[id];
+  const d=buildTrackData(TRACKS[id]),N=d.N,W=320,H=170,pad=14;
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<N;i++){x0=Math.min(x0,d.px[i]);x1=Math.max(x1,d.px[i]);z0=Math.min(z0,d.pz[i]);z1=Math.max(z1,d.pz[i]);y0=Math.min(y0,d.py[i]);y1=Math.max(y1,d.py[i]);}
+  const rot=(z1-z0)>(x1-x0)*1.15,U=(x,z)=>rot?-z:x,V=(x,z)=>rot?x:z;
+  let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(let i=0;i<N;i++){const u=U(d.px[i],d.pz[i]),v=V(d.px[i],d.pz[i]);u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
+  const sc=Math.min((W-2*pad)/(u1-u0),(H-2*pad)/(v1-v0)),ox=(W-(u1-u0)*sc)/2,oy=(H-(v1-v0)*sc)/2,XY=i=>[(U(d.px[i],d.pz[i])-u0)*sc+ox,(V(d.px[i],d.pz[i])-v0)*sc+oy];
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.lineCap='round';g.lineJoin='round';
+  const col=i=>{const k=(d.py[i]-y0)/Math.max(20,y1-y0);return'rgb('+Math.round(34+221*k)+','+Math.round(229-186*k)+','+Math.round(255-41*k)+')';};
+  const order=[...Array(N).keys()].filter(i=>i!==d.seam).sort((a,b)=>d.py[a]-d.py[b]);   // сначала низ, потом верх - мост рисуется поверх
+  const wpx=Math.max(3,2*16*sc);
+  for(const pass of[0,1])for(const i of order){if(i%2)continue;const j=(i+2)%N;if(d.seam>=0&&((i<=d.seam&&j>d.seam)||(j<i&&d.seam>=i)))continue;
+    const[a,b]=XY(i),[c,e]=XY(j);g.beginPath();g.moveTo(a,b);g.lineTo(c,e);
+    if(pass===0){g.strokeStyle='#07060d';g.lineWidth=wpx+3;}else{g.strokeStyle=col(i);g.lineWidth=Math.max(2,wpx*.45);}g.stroke();}
+  const mark=(i,fill,r)=>{const[a,b]=XY(i);g.beginPath();g.arc(a,b,r,0,TAU);g.fillStyle=fill;g.fill();g.lineWidth=2;g.strokeStyle='#07060d';g.stroke();};
+  for(const j of(TRACKS[id].jumps||[])){const[a,b]=XY(mod(Math.floor(j.s/d.ds),N));g.fillStyle='#ffb020';g.fillRect(a-3,b-3,6,6);}
+  if(d.p2p){mark(0,'#5cf2c0',6);mark(mod(Math.floor(d.finish/d.ds),N),'#ffffff',6);}else mark(0,'#ffffff',5);
+  return thumbs[id]=cv.toDataURL();
+}
 function renderMenu(){
   const sc=$('optScheme');sc.innerHTML='';for(const k in SCHEMES)sc.appendChild(optBtn(SCHEMES[k].t,SCHEMES[k].d,cfg.scheme===k,()=>{cfg.scheme=k;renderMenu();}));
   const gs=$('optGas');gs.innerHTML='';
@@ -1241,7 +1263,8 @@ function renderMenu(){
   const sn=$('optSens');sn.innerHTML='<label for="sens" class="sub" style="min-width:160px">Чувствительность руля: <b id="sensV">'+Math.round(cfg.sens*100)+'</b></label><input id="sens" type="range" min="0" max="100" value="'+Math.round(cfg.sens*100)+'" style="flex:1;min-width:140px;touch-action:none">';
   $('sens').addEventListener('input',e=>{cfg.sens=e.target.value/100;$('sensV').textContent=e.target.value;store.set('neonProto.cfg',cfg);});
   const tr=$('optTrack');tr.innerHTML='';
-  for(const k in TRACKS)tr.appendChild(optBtn(TRACKS[k].t,TRACKS[k].d,cfg.track===k,()=>{cfg.track=k;cfg.laps=TRACKS[k].laps;renderMenu();}));
+  tr.classList.add('trkGrid');for(const k in TRACKS){const b=optBtn(TRACKS[k].t,TRACKS[k].d,cfg.track===k,()=>{cfg.track=k;cfg.laps=TRACKS[k].laps;renderMenu();});b.classList.add('trk');
+    b.insertAdjacentHTML('afterbegin','<img alt="Схема трассы '+TRACKS[k].t+'" src="'+trackThumb(k)+'">');tr.appendChild(b);}
   $('optLaps').hidden=!!(TRACKS[cfg.track]||{}).p2p;
   const cm=$('optCam');cm.innerHTML='';for(const k in CAMS)cm.appendChild(optBtn(CAMS[k].t,CAMS[k].d,(cfg.cam||'mid')===k,()=>{cfg.cam=k;renderMenu();}));
   const fl=$('optField');fl.innerHTML='';for(const n of[8,10,12,20])fl.appendChild(optBtn(String(n),n===20?'хаос, телефон может тормозить':'',(cfg.field||12)===n,()=>{cfg.field=n;renderMenu();}));
