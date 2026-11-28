@@ -55,7 +55,8 @@ th{color:var(--muted);font-weight:600}
 /* HUD */
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none;font-family:var(--display)}
 .tl{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));display:grid;gap:4px;width:180px}
-.hpbar{height:10px;border-radius:5px;background:#1d1830;overflow:hidden;border:1px solid #3a3160}
+.hpbar{position:relative;height:10px;border-radius:5px;background:#1d1830;overflow:hidden;border:1px solid #3a3160}
+.hpbar::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--seg,20%) - 2px),rgba(7,6,13,.95) calc(var(--seg,20%) - 2px) var(--seg,20%))}
 .hpbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--ok),var(--cyan));transition:width .15s}
 .hpbar.low i{background:linear-gradient(90deg,var(--warn),var(--amber))}
 .lab{font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
@@ -74,6 +75,7 @@ body.noMap #mmap{display:none}
 .spd small{font-size:11px;color:var(--muted);display:block}
 #pauseBtn{pointer-events:auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-size:16px}
 #warn{position:absolute;left:50%;transform:translateX(-50%);top:30%;font-size:22px;font-weight:700;color:var(--warn);text-shadow:0 0 14px var(--warn);opacity:0;transition:opacity .1s}
+#nitroFx{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 55%,transparent 52%,rgba(64,224,255,.18) 75%,rgba(255,43,214,.32) 100%)}
 #warnEdge{position:absolute;inset:0;box-shadow:inset 0 -60px 60px -40px rgba(255,59,92,0);transition:box-shadow .1s}
 #toast{position:absolute;left:50%;top:calc(112px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:15px;color:var(--fg);background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:8px;opacity:0;transition:opacity .2s;white-space:nowrap}
 #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:96px;font-weight:700;color:var(--cyan);text-shadow:0 0 30px var(--cyan)}
@@ -129,7 +131,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
 <div id="game"></div>
 
 <div id="hud" hidden>
-  <div id="warnEdge"></div>
+  <div id="warnEdge"></div><div id="nitroFx"></div>
   <div class="tl"><div class="place" id="placeTxt">1<small>/8</small></div><div class="lapt" id="lapTxt"></div><div class="lab">Корпус <span id="hpTxt"></span></div><div class="hpbar" id="hpBar"><i id="hpFill"></i></div><div class="lab" id="effTxt"></div></div>
   <div id="mirror"><div id="mirTxt"></div></div>
   <canvas id="mmap" aria-label="Мини-карта"></canvas>
@@ -433,7 +435,7 @@ const cfg=Object.assign({scheme:'A',steer:'buttons',track:'long',laps:3,car:'sed
 if(cfg.scheme==='C')cfg.scheme='A';if(!cfg.gas)cfg.gas='manual';if(cfg.sens===undefined)cfg.sens=.35;
 if(!cfg.diff)cfg.diff='hard';
 let cars=[],player=null,proj=[],hazards=[],caps=[],fx=[];
-let camShake=0;
+let camShake=0,camN=0,camAB=0;
 let state='menu',raceT=0,countT=0,lapStartT=0,lapTimes=[],leaderChanges=0,lastLeader=null,stormCam=0,camSteer=0,camUp=0;
 let met=null;
 const input={left:false,right:false,brake:false,gas:false,slider:0,sliderOn:false,sv:0};
@@ -459,7 +461,7 @@ function buildCaps(){
 function setCapMesh(c){const o=worldOf(c.s,c.d,{});c.mesh.position.set(o.x,o.y+1.3,o.z);c.mesh.material.color.setHex(ITEMS[c.type].color);c.mesh.visible=c.active;}
 
 /* ---------- урон и эффекты ---------- */
-const DMG=.75;   // общий множитель урона от оружия
+const DMG=1;   // v4.8: урон по пропорциям Blur (1 сегмент = 20 hp), множитель не нужен
 function addBoost(c,t,p){if(c.boostT<=0)c.boostP=1;c.boostT=Math.max(c.boostT,t);c.boostP=Math.max(c.boostP,p);}
 function hit(o,dmg,slow,att){
   if(o.wreckT>0||o.invT>0||o.finished)return'immune';
@@ -471,7 +473,7 @@ function hit(o,dmg,slow,att){
   return'hit';
 }
 function wreck(o){o.wreckT=1.5;o.v=0;o.hp=0;o.boostT=0;if(o.isPlayer){met.wrecks++;toast('Разбит! Возврат на трассу');}}
-function respawn(o){o.hp=o.maxhp*.7;o.v=o.ph.vmax*.6;o.d=clamp(o.d,-3,3);o.a=0;o.invT=2;syncWorld(o);o.vx=o.v;o.vy=0;o.r=0;o.dl=0;}
+function respawn(o){o.hp=o.maxhp*.7;o.v=o.ph.vmax*.5;o.nitroT=0;o.d=clamp(o.d,-3,3);o.a=0;o.invT=2;syncWorld(o);o.vx=o.v;o.vy=0;o.r=0;o.dl=0;}
 function findAhead(c,range,from){const base=from||c;let best=null,bd=1e9;
   for(const o of cars){if(o===c||o===base||o.wreckT>0||o.finished)continue;const dd=wd(o.s-base.s);if(dd>.5&&dd<=range&&dd<bd){bd=dd;best=o;}}return best;}
 function findBehind(c,range){let best=null,bd=1e9;for(const o of cars){if(o===c||o.wreckT>0)continue;const dd=-wd(o.s-c.s);if(dd>.5&&dd<=range&&dd<bd){bd=dd;best=o;}}return best;}
@@ -494,6 +496,7 @@ function explFx(o,pow){   // взрыв: огненный шар, белая в�
 }
 function blast(o,pow,att){   // v4.4 подрыв ракетой: подбросило с переворотом, скорость почти в ноль, без газа и руля ~0,9 с, разворот
   explFx(o,pow);dbgC.blast=(dbgC.blast||0)+1;dbgC.lastBlast={car:o.ar.id,vBefore:+o.v.toFixed(1)};
+  o.nitroT=0;o.boostT=0;o.pickBlockT=now+.9*pow;
   o.v=Math.max(2,o.v*(pow>=1?.3:.6));o.noGasT=Math.max(o.noGasT||0,.9*pow);o.steerMulT=Math.max(o.steerMulT||0,.9*pow);
   o.r=(o.r||0)+(Math.random()<.5?-1:1)*1.8*pow;o.stab2T=0;
   o.hopD=o.hopT=.9*pow;o.hopH=3.4*pow;o.hopDir=Math.random()<.5?-1:1;
@@ -504,7 +507,7 @@ let useCount=0;const dbgC={pick:0,burn:0};
 function takeCharge(c,i){const it=c.slots[i];if(it.k==='discs'&&(it.n===undefined?3:it.n)>1)it.n=(it.n===undefined?3:it.n)-1;else c.slots[i]=null;}   // Диски: 3 выстрела по одному
 function pulse(c){   // Импульс: волна вокруг машины - расталкивает соседей и сбивает снаряды и ловушки рядом
   ringFx(c,0xb388ff);ringFx(c,0xffffff);
-  for(const o of cars){if(o===c)continue;const g=wd(o.s-c.s),dd=o.d-c.d;if(Math.abs(g)<12&&Math.abs(dd)<10){if(hit(o,15,.5,c)==='hit'){o.v*=.85;o.kick=Math.sign(dd||1)*9000/o.ph.m;}}}
+  for(const o of cars){if(o===c)continue;const g=wd(o.s-c.s),dd=o.d-c.d;if(Math.abs(g)<12&&Math.abs(dd)<10){if(hit(o,20,.5,c)==='hit'){o.v*=.85;o.kick=Math.sign(dd||1)*9000/o.ph.m;}}}
   for(const p of proj){if(p.owner!==c&&!p.dead&&Math.abs(wd(p.s-c.s))<15&&Math.abs(p.d-c.d)<10)killProj(p);}
   for(const h of hazards){if(!h.dead&&Math.abs(wd(h.s-c.s))<15&&Math.abs(h.d-c.d)<10)killHaz(h);}
 }
@@ -512,20 +515,21 @@ function useItem(c,k,dir){
   useCount++;
   switch(k){
     case'nitro':
-      if(dir>0)addBoost(c,2.5,1.38);
-      else{c.airBrakeT=.6;c.boostT=0;ringFx(c,0x40e0ff);if(c.isPlayer)toast('Воздушный тормоз');}
+      if(dir>0){c.nitroT=2.6;c.nitroAge=0;}
+      else{c.airBrakeT=.8;c.abBurst=true;c.boostT=0;c.nitroT=0;ringFx(c,0x40e0ff);if(c.isPlayer)toast('Воздушный тормоз');
+        for(const o of cars){if(o===c||o.wreckT>0)continue;const g=-wd(o.s-c.s);if(g>0&&g<10&&Math.abs(o.d-c.d)<5){o.hp-=10;o.kick=Math.sign(o.d-c.d||1)*5000/o.ph.m;if(o.isPlayer)flashEdge();if(o.hp<=0)wreck(o);}}}   // волна назад: 10 hp и снос, сквозь Купол
       break;
-    case'dome':c.shieldT=5;break;
+    case'dome':c.shieldT=6;break;
     case'pulse':pulse(c);break;
-    case'repair':c.hp=Math.min(c.maxhp+20,c.hp+50);ringFx(c,0x7dff6a);break;
+    case'repair':c.hp=Math.min(c.maxhp,c.hp+80);ringFx(c,0x7dff6a);break;
     case'discs':{const e=hwAt(c.s)+shAt(c.s)-1;
       const tg=dir>0?findAhead(c,90):findBehind(c,60);let aim=0;   // наведение: залп уходит в сторону ближайшей цели
       if(tg){const gap=Math.abs(wd(tg.s-c.s));aim=clamp((tg.d-c.d)/Math.max(.3,gap/55),-12,12);}
-      proj.push(mkProj('disc',c,{s:c.s+dir*3,d:clamp(c.d,-e,e),vs:dir>0?c.v+60:c.v-60,vd:aim,bounce:0,life:3,dmg:15}));}break;
+      proj.push(mkProj('disc',c,{s:c.s+dir*3,d:clamp(c.d,-e,e),vs:dir>0?c.v+60:c.v-60,vd:aim,bounce:0,life:3,dmg:10}));}break;
     case'wire':{const h=mkHaz(c,dir>0?c.s+30:c.s-5,c.d);h.fwd=dir>0;hazards.push(h);}break;
     case'hound':
       if(dir>0){const t=findAhead(c,600);proj.push(mkProj('hound',c,{s:c.s+3,d:c.d,vs:c.v+15,vd:0,life:16,target:t}));}
-      else proj.push(mkProj('shell',c,{s:c.s-4,d:c.d,vs:c.v-55,vd:0,bounce:0,life:3,dmg:30}));
+      else proj.push(mkProj('shell',c,{s:c.s-4,d:c.d,vs:c.v-55,vd:0,bounce:0,life:3,dmg:10}));
       break;
     case'zap':if(dir>0)fireStorm(c);else fireWall(c);break;
   }
@@ -561,7 +565,7 @@ function stormHit(o,z){
   if(o.wreckT>0||o.invT>0||o.finished)return;
   if(o.shieldT>0){o.shieldT=0;if(o.isPlayer)toast('Гроза сбила Купол');return;}
   const rep=o.lastStorm&&now-o.lastStorm<2;o.lastStorm=now;
-  let mult,dmg;if(z.kind==='fwd'){mult=rep?.7:.45;dmg=rep?10:18;}else{mult=.6;dmg=12;}
+  let mult,dmg;if(z.kind==='fwd'){mult=rep?.7:.45;dmg=rep?12:20;}else{mult=.6;dmg=20;}
   o.v=z.kind==='fwd'?Math.max(Math.min(o.v,12),o.v*mult):o.v*mult;
   o.noGasT=.6;o.steerMulT=.6;o.r*=.5;
   if(z.target===o)o.stormImm=now+4;
@@ -603,14 +607,14 @@ function updProj(dt){
       const t=p.target;
       if(t&&!t.dead&&t.wreckT<=0&&!t.finished){
         const gap=wd(t.s-p.s);const rel=Math.sign(gap)||1;const relV=22+Math.min(60,Math.abs(gap)*.1);p.vs=t.v+relV*rel;   // издалека летит быстрее
-        p.d+=clamp(t.d-p.d,-9*dt,9*dt);
+        if(Math.abs(wd(t.s-p.s))>10)p.d+=clamp(t.d-p.d,-14*dt,14*dt);   // за 10 м наведение гаснет: рывок вбок = уклонение
         const eta=Math.abs(gap)/relV;
-        if(t.isPlayer&&eta<1.6)warnHound(eta);
+        if(t.isPlayer&&Math.abs(gap)<60)warnHound(Math.abs(gap));
         if(eta<.5&&!p.checked){p.checked=true;if(t.drift&&Math.abs(t.steer)>.55){
           const nx=findAhead(t,600);   // обманули: ракета проскакивает и уходит на того, кто впереди
           if(t.isPlayer)toast(nx?'Обманул Гончую - она ушла вперёд!':'Увернулся от Гончей!');
           if(nx){p.target=nx;p.checked=false;p.s=mod(t.s+4,T.L);}else{p.target=null;p.vd=(p.d>t.d?6:-6);p.life=1.2;}}}
-        if(p.target&&Math.abs(gap)<1.6&&Math.abs(t.d-p.d)<1.6){const r_=hit(t,35,1.2,p.owner);if(r_==='hit')blast(t,1,p.owner);else explFx(t,.5);killProj(p);continue;}
+        if(p.target&&Math.abs(gap)<1.6&&Math.abs(t.d-p.d)<1.6){const r_=hit(t,20,1.2,p.owner);if(r_==='hit')blast(t,1,p.owner);else explFx(t,.5);killProj(p);continue;}
       }else{p.target=null;if(!p.vs||p.vs<20)p.vs=40;}
       p.s+=p.vs*dt;p.d+=(p.vd||0)*dt;
     }else{ // disc
@@ -637,7 +641,7 @@ function updHaz(dt){
   for(const h of hazards){if(h.dead)continue;h.life-=dt;h.age+=dt;if(h.life<=0){killHaz(h);continue;}
     if(h.fwd&&h.age<.35)continue;   // брошенная вперёд ещё в полёте
     for(const o of cars){if(o.wreckT>0)continue;if(o===h.owner&&!h.fwd&&h.age<.3)continue;   // на свою растяжку можно наехать
-      if(Math.abs(wd(o.s-h.s))<1.4&&Math.abs(o.d-h.d)<4.3){if(hit(o,25,1,h.owner)==='hit')o.v*=.75;killHaz(h);break;}}}
+      if(Math.abs(wd(o.s-h.s))<1.4&&Math.abs(o.d-h.d)<4.3){if(hit(o,20,1,h.owner)==='hit'){o.v*=.75;o.nitroT=0;o.boostT=0;o.pickBlockT=now+.5;}killHaz(h);break;}}}
   hazards=hazards.filter(h=>!h.dead);
 }
 
@@ -649,10 +653,9 @@ function smartSort(c){ // схема А: умный порядок
   const a=c.slots.filter(Boolean).sort((x,y)=>pr(x)-pr(y)||x.t-y.t);while(a.length<3)a.push(null);c.slots=a;
 }
 function give(c,k){
-  if(k==='zap'&&cars.every(o=>o===c||o.p<=c.p)&&Math.random()<.67)k='discs';   // лидеру Гроза выпадает реже
   if(!c.isPlayer)dbgC.pick++;
   const i=c.slots.indexOf(null);
-  if(i<0){addBoost(c,.8,1.25);if(c.isPlayer){met.autoBurn++;toast('Слоты полны: '+ITEMS[k].name+' сожжено в разгон');}return;}
+  if(i<0)return false;
   c.slots[i]={k,t:now,n:k==='discs'?3:undefined};if(c.isPlayer){met.picked++;if(cfg.scheme==='A')smartSort(c);else if(!c.slots[c.active])c.active=i;}
 }
 function pickIndex(c){if(cfg.scheme==='A'||!c.isPlayer){compact(c);return c.slots[0]?0:-1;}
@@ -758,7 +761,10 @@ const PHYS={
  pickup:{fs:0,  m:2600,L:3.60,Wf:.57,h:.75,kI:1.40,muF:1.28,muR:1.36,apF:8.5,apR:9.5,s:.9,P:390,Fm:.55, vmax:43,Bg:.85, bias:.70,tw:.28,sk:.75, kTC:.92}
 };
 const W2={};
-function initPhys(c){const P=Object.assign({},PHYS[c.ar.id]);
+const PROF={super:'drift',muscle:'drift',sedan:'bal',pickup:'bal',hatch:'grip',gelik:'grip'};
+const BG={hatch:1.35,super:1.25,sedan:1.20,muscle:1.05,gelik:1.05,pickup:.95};
+function initPhys(c){const P=Object.assign({},PHYS[c.ar.id]);P.Bg=BG[c.ar.id];P.prof=PROF[c.ar.id];if(c.ar.id==='super'||c.ar.id==='pickup')P.muR=1.10*P.muF;
+  P.stabDeg={drift:9,bal:6,grip:4}[P.prof];P.btMax=P.prof==='grip'?.5:.9;
   P.a=P.L*(1-P.Wf);P.b=P.L*P.Wf;P.Iz=P.kI*P.m*P.a*P.b;P.Pw=P.P*1000;P.cd=(P.Pw/P.vmax-.015*P.m*G)/(P.vmax*P.vmax);
   P.Fzf0=P.m*G*P.b/P.L;P.Fzr0=P.m*G*P.a/P.L;P.apFr=P.apF*DEG;P.apRr=P.apR*DEG;
   if(!c.isPlayer)P.kTC=.85;
@@ -781,7 +787,8 @@ function physics(c,dt,inp){
   c.slowT=Math.max(0,c.slowT-dt);c.shieldT=Math.max(0,c.shieldT-dt);c.invT=Math.max(0,c.invT-dt);c.wallCd-=dt;
   c.hopT=Math.max(0,(c.hopT||0)-dt);
   c.noGasT=Math.max(0,(c.noGasT||0)-dt);c.steerMulT=Math.max(0,(c.steerMulT||0)-dt);c.stab2T=Math.max(0,c.stab2T-dt);
-  if(c.airBrakeT>0)c.airBrakeT-=dt;
+  if(c.airBrakeT>0){c.airBrakeT-=dt;if(c.airBrakeT<=0&&c.abBurst){c.abBurst=false;c.nitroT=1;c.nitroAge=1.3;}}
+  if(c.nitroT>0){c.nitroT-=dt;c.nitroAge+=dt;}
   if(c.kick){const th=T.th[c.si],nx=-Math.sin(th),nz=Math.cos(th),cp=Math.cos(c.psi),sp=Math.sin(c.psi);   // боковой импульс (Импульс)
     c.vx+=c.kick*(nx*cp+nz*sp);c.vy+=c.kick*(-nx*sp+nz*cp);c.kick=0;c.stab2T=Math.max(c.stab2T,.5);}
   c.steer=inp.steer;
@@ -789,8 +796,11 @@ function physics(c,dt,inp){
   const brake=inp.brake&&c.noGasT<=0?1:0;
   // тормоз + руль: короткий управляемый занос для разворота (не дрифт)
   const wantBT=brake&&Math.abs(inp.steer)>.5&&c.vx>12;
-  if(wantBT&&c.btT<.9){c.btT+=dt;c.btOn=true;}else{if(c.btOn)c.stab2T=Math.max(c.stab2T,.4);c.btOn=false;if(!wantBT)c.btT=0;}
-  c.drift=c.btOn;
+  if(wantBT&&c.btT<P.btMax){c.btT+=dt;c.btOn=true;}else{if(c.btOn)c.stab2T=Math.max(c.stab2T,.4);c.btOn=false;if(!wantBT)c.btT=0;}
+  // занос от резкого руля у «заносных» (Vampa, Brawler): руль > 85 % дольше 0,25 с на скорости > 22 м/с - зад ×0,82 до 1,4 с
+  if(c.isPlayer&&P.prof==='drift'&&!brake&&Math.abs(inp.steer)>.85&&c.vx>22){c.flickT=(c.flickT||0)+dt;if(c.flickT>.25&&!(c.slideT>0))c.slideT=1.4;}else c.flickT=0;
+  c.slideT=Math.max(0,(c.slideT||0)-dt);if(Math.abs(inp.steer)<.3)c.slideT=Math.min(c.slideT,.15);
+  c.drift=c.btOn||c.slideT>0;
   const eng=(c.isPlayer?1:c.skill*c.skill*(c.ai.rb||1))*(c.slowT>0?.6:1);
   const hw=T.hw[c.si],rel=c.a,offF=Math.abs(c.d+P.a*Math.sin(rel))>hw,offR=Math.abs(c.d-P.b*Math.sin(rel))>hw;c.offroad=offF||offR;
   const sl=T.sl[c.si],stabMul=c.isPlayer?1:1,assist=c.isPlayer?.5:1;
@@ -803,8 +813,8 @@ function physics(c,dt,inp){
     let dl=c.dl;if(Math.abs(beta)>2*DEG)dl+=.6*beta*assist*2;   // автоконтрруль: колёса к вектору скорости (сила 50 % у игрока; знак под нашу систему координат)
     let Fzf=P.Fzf0-P.m*c.axf*P.h/P.L,Fzr=P.Fzr0+P.m*c.axf*P.h/P.L;Fzf=Math.max(Fzf,.15*P.Fzf0);Fzr=Math.max(Fzr,.15*P.Fzr0);
     const roll=1-.10*P.h*Math.abs(c.ayf)/G;
-    const gD=c.shieldT>0?1.1:1;   // v4.4 под Куполом +10 % сцепления: вход в поворот мягче (по ощущениям пользователя от Blur)
-    const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?.55:1)*gD,muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?.55:1)*gD;
+    const gD=(c.shieldT>0?1.1:1)*(c.airBrakeT>0?1.3:1);   // v4.4 под Куполом +10 % сцепления: вход в поворот мягче (по ощущениям пользователя от Blur)
+    const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?.55:1)*gD,muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?.55:1)*gD*(c.slideT>0?.82:(c.btOn&&P.prof==='grip'?.9:1));
     const vxs=Math.max(c.vx,4);
     const aF=dl-Math.atan2(c.vy+P.a*c.r,vxs),aR=-Math.atan2(c.vy-P.b*c.r,vxs);
     const Fy0F=muF*Fzf*tireF(aF,P.apFr*(offF?1.6:1),P.s),Fy0R=muR*Fzr*tireF(aR,P.apRr*(offR?1.6:1),P.s);
@@ -819,16 +829,17 @@ function physics(c,dt,inp){
     const FyF=Fy0F*Math.max(.3,Math.sqrt(Math.max(0,1-(FxF/(muF*Fzf))**2))),FyR=Fy0R*Math.max(.3,Math.sqrt(Math.max(0,1-(FxR/(muR*Fzr))**2)));
     const rollR=.015+.105*((offF?.5:0)+(offR?.5:0));
     const Fd=P.cd*c.vx*Math.abs(c.vx)+rollR*P.m*G*Math.sign(c.vx);
-    const Fboost=c.boostT>0?(c.boostP-1)*2.2*P.m*G:0;
+    let Fboost=c.boostT>0?(c.boostP-1)*2.2*P.m*G:0;
+    if(c.nitroT>0&&c.vx<P.vmax*1.22)Fboost+=(.5+.76*Math.min(1,c.nitroAge/1.3))*Math.min(P.Fm*P.m*G,P.Pw/Math.max(c.vx,5));
     const cd_=Math.cos(dl),sd_=Math.sin(dl);
     let ax=(FxF*cd_-FyF*sd_+FxR-Fd+Fboost)/P.m-G*sl*.7;
-    let axAB=0;if(c.airBrakeT>0&&c.vx>2)axAB=-.9*G;
+    let axAB=0;if(c.airBrakeT>0&&c.vx>.25*P.vmax)axAB=-28;
     const vxd=ax+axAB+c.vy*c.r,vyd=(FyF*cd_+FxF*sd_+FyR)/P.m-c.vx*c.r;
     let rd=(P.a*(FyF*cd_+FxF*sd_)-P.b*FyR)/P.Iz-.6*c.r;
-    const thr=(c.btOn?22:5)*DEG;   // ближе к Blur: стабилизация с 5°, машина почти не срывается   // ботам стабилизация раньше
+    const thr=(c.btOn||c.slideT>0?22:P.stabDeg)*DEG;   // ближе к Blur: стабилизация с 5°, машина почти не срывается   // ботам стабилизация раньше
     {const lim=P.muR*G/Math.max(c.vx,1);const rref=clamp(c.vx*Math.tan(dl)/P.L,-lim,lim);
       if(Math.abs(beta)>thr)rd+=-3*(c.stab2T>0?2:1)*stabMul*(c.r-rref);
-      else if(!c.btOn&&c.r*Math.sign(rref||1)>Math.abs(rref))rd+=-1.5*(c.r-rref);}   // лишнее вращение гасится сразу
+      else if(!c.btOn&&!(c.slideT>0)&&c.r*Math.sign(rref||1)>Math.abs(rref))rd+=-1.5*(c.r-rref);}   // лишнее вращение гасится сразу
     c.axf+=(ax+axAB*.5-c.axf)*h/P.tw;c.ayf+=(c.vx*c.r-c.ayf)*h/.15;
     c.vx+=vxd*h;c.vy+=vyd*h;c.r+=rd*h;
     if(c.vx<4){const w=(4-Math.max(c.vx,0))/4;c.r=c.r*(1-w)+w*(c.vx*Math.tan(dl)/P.L);c.vy*=1-w*.5;}
@@ -870,8 +881,8 @@ function physics(c,dt,inp){
       const cp2=Math.cos(c.psi),sp2=Math.sin(c.psi);
       c.vx=vxw*cp2+vzw*sp2;c.vy=-vxw*sp2+vzw*cp2;c.r*=.3;c.stab2T=Math.max(c.stab2T,.4);
       if(c.wallCd<=0){c.wallCd=.35;
-        const dmg=Math.min(12,Math.round(.12*Math.max(0,vn-9)**2*cosA*cosA/Math.max(1,c.ar.D)*2));   // v4.3: урон о борт ~в 3 раза меньше, потолок 12 (было 35)
-        if(dmg>=2&&hit(c,dmg,0,null)==='hit'&&c.isPlayer)toast('Лбом в стену: -'+dmg);
+        const dmg=cosA<.707?0:Math.min(10,Math.round(.12*Math.max(0,vn-9)**2*cosA*cosA/Math.max(1,c.ar.D)*2));   // v4.8: вскользь (до 45°) без урона, в лоб до 10; стена не добивает
+        if(dmg>=2&&c.invT<=0){c.hp=Math.max(1,c.hp-dmg);if(c.isPlayer){flashEdge();toast('Лбом в стену: -'+dmg);}}
         if(c.isPlayer){met.wall++;if(now-met.lastCtl<1)met.wallAfter++;}else dbgC.wall=(dbgC.wall||0)+1;}}}
   // застрял (носом в борт, скорость ~0) - вернуть на трассу
   if(Math.abs(c.vx)<1.5&&raceT>3&&!c.finished){c.stuckT+=dt;if(c.stuckT>2.5){c.stuckT=0;c.d=clamp(c.d,-3,3);c.a=0;c.v=12;syncWorld(c);c.vx=12;c.vy=0;c.r=0;c.dl=0;if(c.isPlayer)toast('Возврат на трассу');}}else c.stuckT=0;
@@ -910,7 +921,7 @@ function startRace(){
   $('bGas').hidden=cfg.gas!=='manual';
   const sl=cfg.steer==='slider';$('slider').hidden=!sl;$('bL').hidden=cfg.steer!=='buttons';$('bR').hidden=cfg.steer!=='buttons';
   if(cfg.steer==='tilt'){tilt.b0=null;enableTilt();}input.sv=0;
-  document.body.classList.toggle('noMir',!cfg.mirror);document.body.classList.toggle('noMap',!cfg.minimap);
+  mirOn=cfg.mirror&&NC<20;document.body.classList.toggle('noMir',!mirOn);document.body.classList.toggle('noMap',!cfg.minimap);
   $('menu').hidden=true;$('results').hidden=true;$('hud').hidden=false;
   layoutMirror();buildMinimap();
   renderSlots(true);checkRot();
@@ -966,9 +977,9 @@ function step(dt){
     let ld=cars[0];for(const c of cars)if(c.p>ld.p)ld=c;if(ld!==lastLeader){if(lastLeader&&raceT>5)leaderChanges++;lastLeader=ld;}}
   // капсулы
   for(const k of caps){
-    if(!k.active){k.resp-=dt;if(k.resp<=0){k.active=true;k.type=rollItem();setCapMesh(k);}continue;}
+    if(!k.active){k.resp-=dt;if(k.resp<=0){k.active=true;setCapMesh(k);}continue;}
     k.mesh.rotation.y+=dt*2;
-    for(const c of cars){if(c.wreckT>0||c.finished)continue;if(Math.abs(wd(c.s-k.s))<2.4&&Math.abs(c.d-k.d)<2.7){give(c,k.type);k.active=false;k.resp=3;k.mesh.visible=false;if(c.isPlayer)renderSlots(true);break;}}
+    for(const c of cars){if(c.wreckT>0||c.finished)continue;if(c.slots.indexOf(null)<0||c.pickBlockT>now||c.pickCd>now)continue;if(Math.abs(wd(c.s-k.s))<2.4&&Math.abs(c.d-k.d)<2.7){give(c,k.type);c.pickCd=now+1;k.active=false;k.resp=(k.type==='repair'||k.type==='zap')?5:.6;k.mesh.visible=false;if(c.isPlayer)renderSlots(true);break;}}
   }
   updProj(dt);updHaz(dt);updStorms(dt);
   if(storms.some(z=>z.target===player&&now<z.tEnd)){warnT=.15;$('warn').textContent='ГРОЗА ВПЕРЕДИ - ДЕРЖИ ЦЕНТР';stormCam=1;}else stormCam=0;
@@ -989,7 +1000,8 @@ function syncMeshes(){
   // камера по Fable: 70 % по вектору скорости, 30 % по кузову, отставание 0,18 с, наезд при торможении
   const beta=Math.atan2(player.vy,Math.max(1,player.vx)),yawT=player.psi+.7*beta,tau=(player.ar.id==='gelik'||player.ar.id==='pickup')?.25:.18;
   camSteer+=wrapA(yawT-camSteer)*Math.min(1,(1/60)/tau);camUp+=(stormCam*.8-camUp)*.1;
-  worldOf(player.s,player.d,W1);const yaw=camSteer,py0=W1.y,back=CP.b+clamp(.35*player.axf/G,-.5,.5);
+  {const on=player.nitroT>0?1:0;camN+=(on-camN)*Math.min(1,(1/60)/(on?.3:.5));camAB+=((player.airBrakeT>0?1:0)-camAB)*.15;$('nitroFx').style.opacity=(camN*.9).toFixed(2);}
+  worldOf(player.s,player.d,W1);const yaw=camSteer,py0=W1.y,back=CP.b+clamp(.35*player.axf/G,-.5,.5)+1.5*camN;
   const yBack=worldOf(player.s-back,player.d,{}).y,yFwd=worldOf(player.s+CP.l,player.d,{}).y;
   const fx_=Math.cos(yaw),fz_=Math.sin(yaw);W1.x=player.x;W1.z=player.z;
   const tp=new THREE.Vector3(W1.x-fx_*back,Math.max(py0,yBack)+CP.h+camUp,W1.z-fz_*back),tl=new THREE.Vector3(W1.x+fx_*CP.l,yFwd,W1.z+fz_*CP.l);
@@ -997,14 +1009,14 @@ function syncMeshes(){
   camPos.lerp(tp,.14);camLook.lerp(tl,.2);camera.position.copy(camPos);
   if(camShake>0){camShake=Math.max(0,camShake-1/60);const a=camShake*2.2;camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a;camera.position.z+=(Math.random()-.5)*a;}   // тряска при подрыве
   camera.lookAt(camLook);
-  const tf=66+14*clamp(player.v/player.ph.vmax,0,1)+3*clamp(player.axf/G,0,1)+(player.boostT>0?4:0);camera.fov+=(tf-camera.fov)*.08;camera.updateProjectionMatrix();
+  const tf=66+14*clamp(player.v/player.ph.vmax,0,1)+3*clamp(player.axf/G,0,1)+(player.boostT>0?4:0)+12*camN-6*camAB;camera.fov+=(tf-camera.fov)*.08;camera.updateProjectionMatrix();
 }
 
 /* ---------- зеркало заднего вида: вторая камера назад → текстура (отражена как в настоящем зеркале) → прямоугольник вверху ---------- */
 const mir={rt:null,cam:new THREE.PerspectiveCamera(22,3.7,.5,450),qs:new THREE.Scene(),qc:new THREE.OrthographicCamera(-1,1,1,-1,0,1),r:null,f:0};
-const WM={},WM2={};
+const WM={},WM2={};let mirOn=true;
 function layoutMirror(){
-  mir.r=null;if(!cfg.mirror||$('hud').hidden)return;
+  mir.r=null;if(!mirOn||$('hud').hidden)return;
   const b=$('mirror').getBoundingClientRect(),k=2,r={x:b.left+k,y:b.top+k,w:b.width-2*k,h:b.height-2*k};
   if(r.w<20||r.h<10)return;
   const pr=Math.min(renderer.getPixelRatio(),1.5),W_=Math.max(16,Math.round(r.w*pr)),H_=Math.max(8,Math.round(r.h*pr));
@@ -1069,7 +1081,8 @@ function drawMinimap(){
 /* ---------- HUD ---------- */
 let hudT=0,warnT=0,toastT=0,edgeT=0;
 function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;toastT=1.8;}
-function warnHound(eta){warnT=.15;$('warn').textContent='ГОНЧАЯ! '+(eta<.5?'ДРИФТ!':'')+'';}
+function warnHound(dist){warnT=.15;warnBlink=dist>25;$('warn').textContent=dist>25?'➤ ГОНЧАЯ СЗАДИ · '+Math.round(dist)+' м':'➤ ГОНЧАЯ ВПЛОТНУЮ - РЫВОК ВБОК!';}
+let warnBlink=false;
 function flashEdge(){edgeT=.35;}
 let slotSig='';
 function renderSlots(force){
@@ -1085,7 +1098,7 @@ function renderSlots(force){
 }
 function pickIndexPeek(){if(cfg.scheme==='A')return player.slots[0]?0:-1;if(player.slots[player.active])return player.active;return player.slots.findIndex(Boolean);}
 function hud(dt){
-  if(warnT>0){warnT-=dt;$('warn').style.opacity=1;$('warnEdge').style.boxShadow='inset 0 -70px 70px -40px rgba(255,59,92,.7)';}
+  if(warnT>0){warnT-=dt;$('warn').style.opacity=warnBlink&&Math.floor(now*6)%2?.25:1;$('warnEdge').style.boxShadow='inset 0 -70px 70px -40px rgba(255,59,92,.7)';}
   else{$('warn').style.opacity=0;$('warnEdge').style.boxShadow=edgeT>0?'inset 0 0 90px rgba(255,59,92,.55)':'inset 0 0 0 rgba(0,0,0,0)';}
   edgeT-=dt;
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}
@@ -1096,7 +1109,7 @@ function hud(dt){
   $('lapTxt').textContent=T.p2p?'До финиша '+(Math.max(0,T.finish-player.p)/1000).toFixed(1).replace('.',',')+' км · '+fmt(raceT):'Круг '+lap+'/'+cfg.laps+' · '+fmt(Math.max(0,raceT-lapStartT));
   $('spdTxt').innerHTML=Math.round(player.v*3.6*1.5)+'<small>км/ч</small>';
   const hp=Math.max(0,player.hp);$('hpFill').style.width=Math.min(100,100*hp/player.maxhp)+'%';$('hpTxt').textContent=Math.round(hp)+'/'+player.maxhp;
-  $('hpBar').classList.toggle('low',hp<player.maxhp*.35);
+  $('hpBar').classList.toggle('low',hp<player.maxhp*.35);$('hpBar').style.setProperty('--seg',(2000/player.maxhp).toFixed(2)+'%');
   const ef=[];if(player.shieldT>0)ef.push('купол '+player.shieldT.toFixed(1));if(player.boostT>0)ef.push('разгон');if(player.slowT>0)ef.push('замедлен');if(player.invT>0)ef.push('неуязвим');if(player.drift)ef.push('занос');else if(player.slide)ef.push('сносит - тормози!');if(player.offroad)ef.push('песок');
   $('effTxt').textContent=ef.join(' · ');
   if(mir.r){const o=findBehind(player,400),mt=$('mirTxt');   // подсказка под зеркалом: в 60 м назад достают Диски, Гончая и Гроза
