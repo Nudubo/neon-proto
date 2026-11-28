@@ -158,7 +158,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
 <div class="ov" id="menu">
   <div class="card">
     <div>
-      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.4</small></h1>
+      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.5</small></h1>
       <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 8 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
     </div>
     <div class="grid2">
@@ -231,6 +231,9 @@ const ARCH=[
   {id:'hatch', name:'Volker Jolt',     S:2,A:3,H:5,D:2, note:'хот-хэтч: связки поворотов', look:{len:3.9,wid:1.85,hei:1.35,cab:.55,cabX:-.3}},
   {id:'sedan', name:'Varnholt Regent', S:3,A:3,H:3,D:3, note:'бизнес-седан: баланс',       look:{len:4.9,wid:1.9,hei:1.25,cab:.5,cabX:-.1}},
   {id:'gelik', name:'Kronberg Bastion',S:2,A:2,H:3,D:5, note:'«гелик»: танк',              look:{len:4.7,wid:2.0,hei:1.9,cab:.6,cabX:-.4}},
+  {id:'ecoupe',name:'Halvard Flux',  S:3,A:5,H:2,D:2, note:'электрокупе: выстрел с места, тяжёлая батарея', look:{len:4.7,wid:1.95,hei:1.2,cab:.45,cabX:-.15}},
+  {id:'rally', name:'Calder Scarab', S:2,A:4,H:4,D:2, note:'ралли-багги: король грунта и песка', look:{len:3.8,wid:1.9,hei:1.5,cab:.5,cabX:-.2}},
+  {id:'hyper', name:'Altair Seraph', S:5,A:4,H:2,D:1, note:'гиперкар: быстрее всех, хрупкий, для опытных', look:{len:4.6,wid:2.05,hei:.88,cab:.34,cabX:-.1}},
   {id:'pickup',name:'Stockton Maul',   S:3,A:3,H:2,D:4, note:'пикап: таран, масса',  ram:1.35, look:{len:5.4,wid:2.05,hei:1.55,cab:.32,cabX:.85}}
 ];
 function statsOf(a){return{
@@ -290,6 +293,10 @@ const TRACKS={
    caps:[360,730,900,1290,1600,2000,2280],
    jumps:[{s:484,len:14,lip:1.5},{s:1349,len:14,lip:1.5}],
    open:[{s0:790,s1:1020,side:'R'},{s0:1770,s1:1870,side:'R'}]},
+ holmy:{t:'Семь холмов',d:'короткий спуск с прыжками ≈ 1,8 км: три перекрёстка-трамплина, ловушка внизу, длинный подъём, пять поворотов 90°; круг ≈ 1:05',off:70,h0:40,laps:4,
+   segs:[['S',120,0,40,28,0],['S',70,0,32,28,0],['S',26,0,32,30,0],['S',70,0,24,28,0],['S',26,0,24,30,0],['S',70,0,16,28,0],['S',26,0,16,30,0],['S',70,0,8,28,0],['S',70,0,8,30,0],['T',90,35,7,30,0],['S',180,0,3,28,0],['T',90,40,2,30,0],['S',481,0,30,28,0],['T',90,30,31,28,0],['S',60,0,33,26,0],['T',-90,28,34,26,0],['S',90,0,36,26,0],['T',90,28,37,26,0],['S',79,0,39,26,0],['T',90,30,40,28,0]],
+   caps:[280,580,830,1060,1460,1710],
+   jumps:[{s:122,len:12,lip:1.4},{s:218,len:12,lip:1.4},{s:314,len:12,lip:1.4}]},
  uzel:{t:'Узел',d:'восьмёрка с мостом ≈ 2,8 км: подъём на мост через 3 поворота, шикана; круг ≈ 1:30',off:120,laps:3,
    segs:[['S',500,0,0,36,5],['T',90,60,0,32,3],['S',260,0,3,32,3],['T',90,45,5,28,0],['S',200,0,8,32,3],['T',90,80,11,32,2],
      ['S',330,0,11,30,0],['S',135,0,3,32,3],['T',-90,50,0,30,2],['S',250,0,0,34,5],['T',-40,60,0,28,2],['T',80,60,0,28,2],['T',-40,60,0,28,2],
@@ -811,13 +818,16 @@ const PHYS={
  hatch: {fs:1,  m:1200,L:2.55,Wf:.62,h:.52,kI:1.05,muF:1.52,muR:1.66,apF:8.5,apR:9,s:.93,P:190,Fm:.60, vmax:41,Bg:1.20,bias:.70,tw:.15,sk:1.2, kTC:.88},
  sedan: {fs:.40,m:1650,L:2.85,Wf:.52,h:.54,kI:1.15,muF:1.40,muR:1.54,apF:7.5,apR:8,s:.9,P:280,Fm:.70, vmax:43,Bg:1.10,bias:.64,tw:.18,sk:1.0, kTC:.90},
  gelik: {fs:.50,m:2500,L:2.89,Wf:.52,h:.85,kI:1.35,muF:1.30,muR:1.44,apF:9.5,apR:10,s:.92,P:325,Fm:.60, vmax:39,Bg:.95, bias:.62,tw:.30,sk:.7,  kTC:.88},
+ ecoupe:{fs:.5,m:1950,L:2.80,Wf:.49,h:.38,kI:1.25,muF:1.38,muR:1.52,apF:7.5,apR:8,s:.88,P:380,Fm:1.20,vmax:42,Bg:1.15,bias:.60,tw:.13,sk:1.0,kTC:.95},
+ rally: {fs:.5,m:1080,L:2.45,Wf:.50,h:.58,kI:1.00,muF:1.50,muR:1.62,apF:9,apR:9.5,s:.94,P:210,Fm:.85,vmax:40,Bg:1.30,bias:.62,tw:.16,sk:1.25,kTC:.85},
+ hyper: {fs:0,m:1380,L:2.72,Wf:.41,h:.42,kI:1.20,muF:1.26,muR:1.39,apF:6.0,apR:6.8,s:.84,P:520,Fm:1.10,vmax:50,Bg:1.30,bias:.60,tw:.10,sk:.85,kTC:.70},
  pickup:{fs:0,  m:2600,L:3.60,Wf:.57,h:.75,kI:1.40,muF:1.28,muR:1.36,apF:8.5,apR:9.5,s:.9,P:390,Fm:.55, vmax:43,Bg:.85, bias:.70,tw:.28,sk:.75, kTC:.92}
 };
 const W2={};
-const PROF={super:'drift',muscle:'drift',sedan:'bal',pickup:'bal',hatch:'grip',gelik:'grip'};
-const BG={hatch:1.35,super:1.25,sedan:1.20,muscle:1.05,gelik:1.05,pickup:.95};
+const PROF={super:'drift',muscle:'drift',sedan:'bal',pickup:'bal',hatch:'grip',gelik:'grip',ecoupe:'bal',rally:'drift',hyper:'drift'};
+const BG={hatch:1.35,super:1.25,sedan:1.20,muscle:1.05,gelik:1.05,pickup:.95,ecoupe:1.15,rally:1.30,hyper:1.30};
 function initPhys(c){const P=Object.assign({},PHYS[c.ar.id]);P.Bg=BG[c.ar.id];P.prof=PROF[c.ar.id];if(c.ar.id==='super'||c.ar.id==='pickup')P.muR=1.10*P.muF;
-  P.stabDeg={drift:9,bal:6,grip:4}[P.prof];P.btMax=P.prof==='grip'?.5:.9;
+  P.stabDeg=c.ar.id==='hyper'?11:{drift:9,bal:6,grip:4}[P.prof];P.id=c.ar.id;P.sand=c.ar.id==='rally'?.85:.55;P.btMax=P.prof==='grip'?.5:.9;
   P.a=P.L*(1-P.Wf);P.b=P.L*P.Wf;P.Iz=P.kI*P.m*P.a*P.b;P.Pw=P.P*1000;P.cd=(P.Pw/P.vmax-.015*P.m*G)/(P.vmax*P.vmax);
   P.Fzf0=P.m*G*P.b/P.L;P.Fzr0=P.m*G*P.a/P.L;P.apFr=P.apF*DEG;P.apRr=P.apR*DEG;
   if(!c.isPlayer)P.kTC=.85;
@@ -868,7 +878,7 @@ function physics(c,dt,inp){
   if(c.hY>0){   // полёт
     c.vY-=16*dt;c.hY+=c.vY*dt;c.vx-=P.cd*c.vx*Math.abs(c.vx)/P.m*dt;c.r*=.98;
     const cp=Math.cos(c.psi),sp=Math.sin(c.psi);c.x+=(c.vx*cp-c.vy*sp)*dt;c.z+=(c.vx*sp+c.vy*cp)*dt;c.psi+=c.r*dt;
-    if(c.hY<=0){c.hY=0;c.vY=0;c.vx*=.96;c.vy*=.96;c.landT=.2;const be=Math.atan2(c.vy,Math.max(1,c.vx));if(Math.abs(be)>25*DEG)c.r+=Math.sign(be)*2;
+    if(c.hY<=0){c.hY=0;c.vY=0;c.vx*=P.id==='rally'?.98:.96;c.vy*=.96;c.landT=P.id==='rally'?0:.2;const be=Math.atan2(c.vy,Math.max(1,c.vx));if(Math.abs(be)>25*DEG)c.r+=Math.sign(be)*2;
       if(c.isPlayer){camShake=Math.max(camShake,.25);fan(100,'прыжок');}}
   }else for(let sub=0;sub<2;sub++){
     const sens=c.isPlayer?cfg.sens:.5,v=Math.max(0,c.vx),dmax=dmaxOf(P,v,c.isPlayer?.5+.7*sens:1);
@@ -879,12 +889,14 @@ function physics(c,dt,inp){
     let Fzf=P.Fzf0-P.m*c.axf*P.h/P.L,Fzr=P.Fzr0+P.m*c.axf*P.h/P.L;Fzf=Math.max(Fzf,.15*P.Fzf0);Fzr=Math.max(Fzr,.15*P.Fzr0);
     const roll=1-.10*P.h*Math.abs(c.ayf)/G;
     c.landT=Math.max(0,(c.landT||0)-h);const gD=(c.shieldT>0?1.1:1)*(c.airBrakeT>0?1.3:1)*(c.landT>0?.7:1);   // v4.4 под Куполом +10 % сцепления: вход в поворот мягче (по ощущениям пользователя от Blur)
-    const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?.55:1)*gD,muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?.55:1)*gD*(c.slideT>0?.82:(c.btOn&&P.prof==='grip'?.9:1));
+    const hyK=P.id==='hyper'?1+.08*(c.vx/P.vmax)**2:1;   // гиперкар стабилен только на скорости
+    const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?P.sand:1)*gD*hyK,muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?P.sand:1)*gD*hyK*(c.slideT>0?.82:(c.btOn&&P.prof==='grip'?.9:1));
     const vxs=Math.max(c.vx,4);
     const aF=dl-Math.atan2(c.vy+P.a*c.r,vxs),aR=-Math.atan2(c.vy-P.b*c.r,vxs);
     const Fy0F=muF*Fzf*tireF(aF,P.apFr*(offF?1.6:1),P.s),Fy0R=muR*Fzr*tireF(aR,P.apRr*(offR?1.6:1),P.s);
     // продольные силы: двигатель по приводу, накат, тормоз с ABS, контроль тяги
-    let Fe=gas*Math.min(P.Fm*P.m*G*eng,P.Pw*eng/Math.max(c.vx,5));
+    const evK=P.id==='ecoupe'&&c.vx>.8*P.vmax?Math.max(.5,1-.5*(c.vx-.8*P.vmax)/(.2*P.vmax)):1;   // электро: полная тяга с места, у потолка мощность падает до ×0,5
+    let Fe=gas*Math.min(P.Fm*P.m*G*eng,P.Pw*eng*evK/Math.max(c.vx,5));
     let dF=Fe*P.fs,dR=Fe*(1-P.fs);
     dF=Math.min(dF,P.kTC*muF*Fzf);dR=Math.min(dR,P.kTC*muR*Fzr);
     if(gas<.05&&c.vx>1){const eb=.06*P.m*G;dF-=eb*P.fs;dR-=eb*(1-P.fs);}
@@ -892,7 +904,7 @@ function physics(c,dt,inp){
     if(brake&&c.vx>.5){const Fb=P.Bg*P.m*G;FbF=Math.min(Fb*bias,.95*muF*Fzf);FbR=Math.min(Fb*(1-bias),(c.btOn?1.0:.95)*muR*Fzr);}
     let FxF=clamp(dF-FbF,-muF*Fzf,muF*Fzf),FxR=clamp(dR-FbR,-muR*Fzr,muR*Fzr);
     const FyF=Fy0F*Math.max(.3,Math.sqrt(Math.max(0,1-(FxF/(muF*Fzf))**2))),FyR=Fy0R*Math.max(.3,Math.sqrt(Math.max(0,1-(FxR/(muR*Fzr))**2)));
-    const rollR=.015+.105*((offF?.5:0)+(offR?.5:0));
+    const rollR=.015+(P.id==='rally'?.05:.105)*((offF?.5:0)+(offR?.5:0));
     const Fd=P.cd*c.vx*Math.abs(c.vx)+rollR*P.m*G*Math.sign(c.vx);
     let Fboost=c.boostT>0?(c.boostP-1)*2.2*P.m*G:0;
     if(c.nitroT>0&&c.vx<P.vmax*1.22)Fboost+=(.5+.76*Math.min(1,c.nitroAge/1.3))*Math.min(P.Fm*P.m*G,P.Pw/Math.max(c.vx,5));
