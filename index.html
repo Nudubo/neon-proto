@@ -152,7 +152,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
   <div class="card">
     <div>
       <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип</h1>
-      <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 7 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). 8 машин (ты + 7 ботов). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
+      <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 8 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
     </div>
     <div class="grid2">
       <div><h2>Схема управления</h2><div class="row" id="optScheme"></div></div>
@@ -161,6 +161,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
         <h2 style="margin-top:12px">Боты</h2><div class="row" id="optDiff"></div>
         <h2 style="margin-top:12px">Камера</h2><div class="row" id="optCam"></div>
         <h2 style="margin-top:12px">Экран</h2><div class="row" id="optView"></div>
+        <h2 style="margin-top:12px">Машин в гонке</h2><div class="row" id="optField"></div>
         <h2 style="margin-top:12px">Трасса и круги</h2><div class="row" id="optTrack"></div><div class="row" id="optLaps" style="margin-top:8px"></div></div>
     </div>
     <div><h2>Машина</h2><div class="cars" id="optCar"></div></div>
@@ -415,7 +416,7 @@ function makeCarMesh(ar,edge,isPlayer){
 class Car{
   constructor(ar,isPlayer,skill,edge,slotIdx){
     this.ar=ar;this.st=statsOf(ar);this.isPlayer=isPlayer;this.skill=skill;this.edge=edge;
-    this.p=-(slotIdx*8+4);this.d=(slotIdx%2?4.5:-4.5);this.a=0;this.v=0;this.steer=0;
+    this.p=-(slotIdx*4.8+4);this.d=(slotIdx%2?4.5:-4.5);this.a=0;this.v=0;this.steer=0;   // решётка «ёлочкой»: 20 машин укладываются в 95 м
     this.maxhp=this.st.hp;this.hp=this.maxhp;
     this.slots=[null,null,null];this.active=0;
     this.boostT=0;this.boostP=1;this.slowT=0;this.shieldT=0;this.shieldCap=0;this.invT=0;this.wreckT=0;
@@ -891,17 +892,17 @@ function startRace(){
   store.set('neonProto.cfg',cfg);if(curTrack!==cfg.track)loadTrack(cfg.track);
   for(const c of cars)scene.remove(c.mesh);for(const p of proj)scene.remove(p.m);for(const h of hazards)scene.remove(h.m);for(const f of fx)scene.remove(f.m);for(const z of storms)scene.remove(z.m);
   cars=[];proj=[];hazards=[];fx=[];storms=[];leaderChanges=0;lastLeader=null;
-  const skills=DIFF[cfg.diff].skills.slice().sort(()=>Math.random()-.5);
+  const NC=cfg.field||12,sk0=DIFF[cfg.diff].skills;   // v4.7 поле 8/10/12/20: навыки ботов растягиваем по таблице сложности
+  const skills=Array.from({length:NC-1},(_,i)=>{const x=i/Math.max(1,NC-2)*(sk0.length-1),a=Math.floor(x),b=Math.min(sk0.length-1,a+1);return sk0[a]+(sk0[b]-sk0[a])*(x-a);}).sort(()=>Math.random()-.5);
   const pArch=ARCH.find(a=>a.id===cfg.car)||ARCH[3];
-  const grid=[0,1,2,3,4,5,6,7].sort(()=>Math.random()-.5);
-  const pSlot=Math.min(grid.indexOf(0),5); // игрок не самый последний и не первый ряд обязательно
+  const pSlot=Math.floor(NC*.35+Math.random()*NC*.4)-1; // игрок в середине-хвосте решётки
   let bi=0;
-  for(let k=0;k<8;k++){
+  for(let k=0;k<NC;k++){
     if(k===pSlot+1){player=new Car(pArch,true,1,0x9ffcff,k);cars.push(player);continue;}
     const ar=ARCH[(Math.random()*ARCH.length)|0];cars.push(new Car(ar,false,skills[bi],BOT_EDGE[bi%BOT_EDGE.length],k));bi++;
   }
   if(!player){player=new Car(pArch,true,1,0x9ffcff,7);cars.push(player);}
-  while(cars.length>8){const c=cars.find(x=>!x.isPlayer);scene.remove(c.mesh);cars.splice(cars.indexOf(c),1);}
+  while(cars.length>NC){const c=cars.find(x=>!x.isPlayer);scene.remove(c.mesh);cars.splice(cars.indexOf(c),1);}
   for(const c of cars)buildProfile(c);camSteer=player.psi;camInit=false;
   buildCaps();resetMetrics();
   raceT=0;lapTimes=[];lapStartT=0;countT=3.2;state='countdown';
@@ -923,7 +924,7 @@ function finishRace(){
   const hist=store.get('neonProto.hist',[]);
   hist.push({sch:cfg.scheme,steer:cfg.steer,car:cfg.car,track:cfg.track,laps:cfg.laps,place,total,avgDelay,usedPct,wallAfter:met.wallAfter,wall:met.wall,wrecks:met.wrecks,lapAvg:total/cfg.laps,t:Date.now()});
   store.set('neonProto.hist',hist.slice(-200));
-  $('resTitle').textContent=place===1?'Победа! 1 место из 8':'Финиш: '+place+' место из 8';
+  $('resTitle').textContent=place===1?'Победа! 1 место из '+cars.length:'Финиш: '+place+' место из '+cars.length;
   let h='<tr><th>Круг</th><th>Время</th></tr>';lapTimes.forEach((t,i)=>h+='<tr><td>'+(i+1)+'</td><td>'+fmt(t)+'</td></tr>');
   h+='<tr><td><b>Всего</b></td><td><b>'+fmt(total)+'</b></td></tr>';$('resTbl').innerHTML=h;
   const rows=[['Схема',SCHEMES[cfg.scheme].t],['Подобрано усилений',met.picked],['Применено',met.used+' ('+usedPct+' %)'],['Сожжено вручную / автоматически',met.burned+' / '+met.autoBurn],['Средняя задержка до применения',avgDelay.toFixed(1)+' с'],['Удары о борт (всего / после касания кнопок)',met.wall+' / '+met.wallAfter],['Попаданий по соперникам',met.hitsDealt],['Крушений',met.wrecks]];
@@ -1090,7 +1091,7 @@ function hud(dt){
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}
   hudT-=dt;if(hudT>0)return;hudT=.1;
   const order=standings(),pl=order.indexOf(player)+1;
-  $('placeTxt').innerHTML=pl+'<small>/8</small>';
+  $('placeTxt').innerHTML=pl+'<small>/'+cars.length+'</small>';
   const lap=Math.min(cfg.laps,Math.max(1,player.lapsDone+1));
   $('lapTxt').textContent=T.p2p?'До финиша '+(Math.max(0,T.finish-player.p)/1000).toFixed(1).replace('.',',')+' км · '+fmt(raceT):'Круг '+lap+'/'+cfg.laps+' · '+fmt(Math.max(0,raceT-lapStartT));
   $('spdTxt').innerHTML=Math.round(player.v*3.6*1.5)+'<small>км/ч</small>';
@@ -1167,6 +1168,7 @@ function renderMenu(){
   for(const k in TRACKS)tr.appendChild(optBtn(TRACKS[k].t,TRACKS[k].d,cfg.track===k,()=>{cfg.track=k;cfg.laps=TRACKS[k].laps;renderMenu();}));
   $('optLaps').hidden=!!(TRACKS[cfg.track]||{}).p2p;
   const cm=$('optCam');cm.innerHTML='';for(const k in CAMS)cm.appendChild(optBtn(CAMS[k].t,CAMS[k].d,(cfg.cam||'mid')===k,()=>{cfg.cam=k;renderMenu();}));
+  const fl=$('optField');fl.innerHTML='';for(const n of[8,10,12,20])fl.appendChild(optBtn(String(n),n===20?'хаос, телефон может тормозить':'',(cfg.field||12)===n,()=>{cfg.field=n;renderMenu();}));
   const vw=$('optView');vw.innerHTML='';
   vw.appendChild(optBtn('Зеркало заднего вида','вверху: кто сзади; жёлтым - когда достанешь ▼',cfg.mirror,()=>{cfg.mirror=!cfg.mirror;renderMenu();}));
   vw.appendChild(optBtn('Мини-карта','справа: ты - стрелка, лидер в жёлтом кольце',cfg.minimap,()=>{cfg.minimap=!cfg.minimap;renderMenu();}));
