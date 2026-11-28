@@ -798,21 +798,38 @@ function physics(c,dt,inp){
   }
   project(c);
   // борт: отражение нормальной скорости; урон только при ударе «лбом»
-  const sh=T.sh[c.si],lim=T.hw[c.si]+sh-1.1;
+  // v4.5 Купол: стены касается шар купола (радиус 3 м), а не кузов - машину мягко отжимает, она скользит вдоль,
+  // нос доворачивает примерно на треть угла за ~0,4 с, скорость теряется до 7 % (в лоб > 75° - до 30 %), урона нет
+  const dome=c.shieldT>0,sh=T.sh[c.si],lim=T.hw[c.si]+sh-(dome?3:1.1);
+  c.domeWallT=Math.max(0,(c.domeWallT||0)-dt);
+  if(c.domeTurn){const q=c.domeTurn*.12;c.domeTurn-=q;if(Math.abs(c.domeTurn)<.002)c.domeTurn=0;c.psi+=q;c.a=wrapA(c.psi-T.th[c.si]);}
   if(Math.abs(c.d)>lim){const th=T.th[c.si],sg=Math.sign(c.d),nx=-Math.sin(th)*sg,nz=Math.cos(th)*sg,tx=Math.cos(th),tz=Math.sin(th);
     const cp=Math.cos(c.psi),sp=Math.sin(c.psi);let vxw=c.vx*cp-c.vy*sp,vzw=c.vx*sp+c.vy*cp;
-    c.x-=nx*(Math.abs(c.d)-lim);c.z-=nz*(Math.abs(c.d)-lim);c.d=sg*lim;
+    const over=Math.abs(c.d)-lim,push=dome?Math.min(over,.15):over;   // под Куполом отжим плавный (не телепорт, если купол включили у стены)
+    c.x-=nx*push;c.z-=nz*push;c.d=sg*(Math.abs(c.d)-push);
     const vn=vxw*nx+vzw*nz;
-    if(vn>0){const vt=vxw*tx+vzw*tz,dome=c.shieldT>0,cosA=cp*nx+sp*nz;
-      const f=1-(dome?.04:.15)*Math.min(1,vn/12);   // v4.3: скорость теряется меньше (было до 25 %), под Куполом почти нет
+    if(vn>0&&dome){const vt=vxw*tx+vzw*tz,sv=Math.sign(vt)||1,e=wrapA(Math.atan2(tz*sv,tx*sv)-c.psi),head=Math.abs(e)>75*DEG;
+      const fresh=c.domeWallT<=0,f=fresh?1-(head?.3:.07)*Math.min(1,vn/12):1;   // потеря один раз при касании
+      const vt2=head?vt*f:sv*Math.hypot(vt,vn)*f;   // купол перенаправляет скорость вдоль стены, а не гасит её нормальную часть
+      vxw=tx*vt2-nx*.02*vn;vzw=tz*vt2-nz*.02*vn;
+      if(fresh&&Math.abs(vt)>.5)c.domeTurn=e/3;   // новое касание - доворот на треть
+      c.domeWallT=.3;
+      c.vx=vxw*cp+vzw*sp;c.vy=-vxw*sp+vzw*cp;c.r*=.6;
+      // скольжение на куполе: пока касаемся, скорость держится (шины, повёрнутые к стене, не тормозят), тает ~3 %/с
+      if(fresh)c.domeV=Math.hypot(c.vx,c.vy);else c.domeV*=.9995;
+      {const vv=Math.hypot(c.vx,c.vy);if(vv>1&&vv<c.domeV){const m=c.domeV/vv;c.vx*=m;c.vy*=m;}}
+      if(c.isPlayer&&c.wallCd<=0){c.wallCd=.35;met.wall++;}
+      c.domeFlash=1;}
+    else if(vn>0){const vt=vxw*tx+vzw*tz,cosA=cp*nx+sp*nz;
+      const f=1-.15*Math.min(1,vn/12);   // v4.3: скорость теряется меньше (было до 25 %)
       vxw=tx*vt*f-nx*.06*vn;vzw=tz*vt*f-nz*.06*vn;
-      // v4.3 «скольжение по борту»: кузов доворачивает вдоль стены по ходу движения - удар на входе сам выводит в поворот
-      const sv=Math.sign(vt)||1,e=wrapA(Math.atan2(tz*sv,tx*sv)-c.psi),k=Math.abs(e)<75*DEG?(dome?.8:.55):.35;
+      // v4.3 «скольжение по борту»: кузов доворачивает вдоль стены по ходу движения
+      const sv=Math.sign(vt)||1,e=wrapA(Math.atan2(tz*sv,tx*sv)-c.psi),k=Math.abs(e)<75*DEG?.55:.35;
       if(Math.abs(vt)>.5){c.psi+=e*k;c.a=wrapA(c.psi-th);}
       const cp2=Math.cos(c.psi),sp2=Math.sin(c.psi);
       c.vx=vxw*cp2+vzw*sp2;c.vy=-vxw*sp2+vzw*cp2;c.r*=.3;c.stab2T=Math.max(c.stab2T,.4);
       if(c.wallCd<=0){c.wallCd=.35;
-        const dmg=dome?0:Math.min(12,Math.round(.12*Math.max(0,vn-9)**2*cosA*cosA/Math.max(1,c.ar.D)*2));   // v4.3: урон о борт ~в 3 раза меньше, потолок 12 (было 35)
+        const dmg=Math.min(12,Math.round(.12*Math.max(0,vn-9)**2*cosA*cosA/Math.max(1,c.ar.D)*2));   // v4.3: урон о борт ~в 3 раза меньше, потолок 12 (было 35)
         if(dmg>=2&&hit(c,dmg,0,null)==='hit'&&c.isPlayer)toast('Лбом в стену: -'+dmg);
         if(c.isPlayer){met.wall++;if(now-met.lastCtl<1)met.wallAfter++;}else dbgC.wall=(dbgC.wall||0)+1;}}}
   // застрял (носом в борт, скорость ~0) - вернуть на трассу
@@ -923,7 +940,7 @@ function syncMeshes(){
     c.mesh.rotation.y=-c.psi;c.mesh.rotation.z=Math.atan(W1.sl);
     if(c.hopT>0){const k=1-c.hopT/c.hopD;c.mesh.position.y+=c.hopH*Math.sin(Math.PI*k);c.mesh.rotation.x=c.hopDir*TAU*k;}else c.mesh.rotation.x=0;   // подрыв: подбросило и крутануло через бок
     c.mesh.visible=c.wreckT>0?(Math.floor(now*12)%2===0):(c.invT>0?(Math.floor(now*10)%3!==0):true);
-    c.shMesh.visible=c.shieldT>0;
+    c.shMesh.visible=c.shieldT>0;if(c.shieldT>0){c.domeFlash=Math.max(0,(c.domeFlash||0)-.06);c.shMesh.material.opacity=.55+.45*c.domeFlash;c.shMesh.scale.setScalar(1+.08*c.domeFlash);}
   }
   // камера
   // камера по Fable: 7,5 м назад (8,5 в дрифте), 4,6 м вверх, взгляд в 14 м вперёд, доворот в сторону руля
