@@ -105,6 +105,22 @@ body.schA .slot{width:46px;height:46px;font-size:18px;border-radius:10px}
 body.schA .slot small{display:none}
 body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
 #rot{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:rgba(5,4,10,.9);text-align:center;padding:24px;font-family:var(--display)}
+/* короткий экран (Safari с адресной строкой в альбомной ориентации): всё компактнее, чтобы кнопки не наезжали на табло и карту */
+@media (max-height:380px){
+  .tl{gap:2px;width:160px}.place{font-size:22px}.place small{font-size:12px}.lapt{font-size:11px;margin-bottom:0}
+  #bL,#bR{width:72px;height:72px;bottom:calc(10px + env(safe-area-inset-bottom,0px));font-size:26px}
+  #bR{left:calc(100px + env(safe-area-inset-left,0px))}
+  #bUp,#bDn{width:72px;height:44px;font-size:18px}
+  #bDn{bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+  #bUp{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+  #bBurn{width:48px;height:48px;left:calc(96px + env(safe-area-inset-left,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+  #bGas{width:104px;height:104px;border-radius:24px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #bBrake{width:84px;height:72px;right:calc(130px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  #mirror{top:calc(4px + env(safe-area-inset-top,0px));width:min(30vw,300px);height:calc(min(30vw,300px)*.27)}
+  #mmap{top:calc(50px + env(safe-area-inset-top,0px))}
+  .spd{font-size:22px}
+  #toast{top:calc(90px + env(safe-area-inset-top,0px))}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 
@@ -400,11 +416,12 @@ function buildCaps(){
 function setCapMesh(c){const o=worldOf(c.s,c.d,{});c.mesh.position.set(o.x,o.y+1.3,o.z);c.mesh.material.color.setHex(ITEMS[c.type].color);c.mesh.visible=c.active;}
 
 /* ---------- урон и эффекты ---------- */
+const DMG=.75;   // общий множитель урона от оружия
 function addBoost(c,t,p){if(c.boostT<=0)c.boostP=1;c.boostT=Math.max(c.boostT,t);c.boostP=Math.max(c.boostP,p);}
 function hit(o,dmg,slow,att){
   if(o.wreckT>0||o.invT>0||o.finished)return'immune';
   if(o.shieldT>0){if(o.isPlayer)toast('Купол отбил удар');return'blocked';}
-  o.hp-=dmg;o.slowT=Math.max(o.slowT,slow);
+  o.hp-=att?dmg*DMG:dmg;o.slowT=Math.max(o.slowT,slow);   // урон оружия ×0,75 (v4.3), удар о борт считается своей формулой
   if(att&&att.isPlayer)met.hitsDealt++;
   if(o.isPlayer)flashEdge();
   if(o.hp<=0)wreck(o);
@@ -489,7 +506,7 @@ function stormHit(o,z){
   o.v=z.kind==='fwd'?Math.max(Math.min(o.v,12),o.v*mult):o.v*mult;
   o.noGasT=.6;o.steerMulT=.6;o.r*=.5;
   if(z.target===o)o.stormImm=now+4;
-  o.hp-=dmg;if(z.owner&&z.owner.isPlayer&&z.owner!==o)met.hitsDealt++;
+  o.hp-=dmg*DMG;if(z.owner&&z.owner.isPlayer&&z.owner!==o)met.hitsDealt++;
   if(o.isPlayer){flashEdge();toast('Удар грозы!');met.stormHits=(met.stormHits||0)+1;}
   if(o.hp<=0)wreck(o);
 }
@@ -766,10 +783,16 @@ function physics(c,dt,inp){
     const cp=Math.cos(c.psi),sp=Math.sin(c.psi);let vxw=c.vx*cp-c.vy*sp,vzw=c.vx*sp+c.vy*cp;
     c.x-=nx*(Math.abs(c.d)-lim);c.z-=nz*(Math.abs(c.d)-lim);c.d=sg*lim;
     const vn=vxw*nx+vzw*nz;
-    if(vn>0){const vt=vxw*tx+vzw*tz,f=1-.25*Math.min(1,vn/10);vxw=tx*vt*f-nx*.15*vn;vzw=tz*vt*f-nz*.15*vn;
-      c.vx=vxw*cp+vzw*sp;c.vy=-vxw*sp+vzw*cp;c.r*=.7;
-      if(c.wallCd<=0){c.wallCd=.35;const cosA=cp*nx+sp*nz;
-        const dmg=Math.min(35,Math.round(.35*Math.max(0,vn-6)**2*cosA*cosA/Math.max(1,c.ar.D)*2));
+    if(vn>0){const vt=vxw*tx+vzw*tz,dome=c.shieldT>0,cosA=cp*nx+sp*nz;
+      const f=1-(dome?.04:.15)*Math.min(1,vn/12);   // v4.3: скорость теряется меньше (было до 25 %), под Куполом почти нет
+      vxw=tx*vt*f-nx*.06*vn;vzw=tz*vt*f-nz*.06*vn;
+      // v4.3 «скольжение по борту»: кузов доворачивает вдоль стены по ходу движения - удар на входе сам выводит в поворот
+      const sv=Math.sign(vt)||1,e=wrapA(Math.atan2(tz*sv,tx*sv)-c.psi),k=Math.abs(e)<75*DEG?(dome?.8:.55):.35;
+      if(Math.abs(vt)>.5){c.psi+=e*k;c.a=wrapA(c.psi-th);}
+      const cp2=Math.cos(c.psi),sp2=Math.sin(c.psi);
+      c.vx=vxw*cp2+vzw*sp2;c.vy=-vxw*sp2+vzw*cp2;c.r*=.3;c.stab2T=Math.max(c.stab2T,.4);
+      if(c.wallCd<=0){c.wallCd=.35;
+        const dmg=dome?0:Math.min(12,Math.round(.12*Math.max(0,vn-9)**2*cosA*cosA/Math.max(1,c.ar.D)*2));   // v4.3: урон о борт ~в 3 раза меньше, потолок 12 (было 35)
         if(dmg>=2&&hit(c,dmg,0,null)==='hit'&&c.isPlayer)toast('Лбом в стену: -'+dmg);
         if(c.isPlayer){met.wall++;if(now-met.lastCtl<1)met.wallAfter++;}else dbgC.wall=(dbgC.wall||0)+1;}}}
   // застрял (носом в борт, скорость ~0) - вернуть на трассу
@@ -933,7 +956,8 @@ function buildMinimap(){
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<T.N;i++){x0=Math.min(x0,T.px[i]);x1=Math.max(x1,T.px[i]);z0=Math.min(z0,T.pz[i]);z1=Math.max(z1,T.pz[i]);}
   mm.rot=(z1-z0)>(x1-x0)*1.15;   // вытянутую по вертикали трассу кладём горизонтально (поворот, не зеркало)
   let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(let i=0;i<T.N;i++){const u=mmU(T.px[i],T.pz[i]),v=mmV(T.px[i],T.pz[i]);u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
-  const pad=mm.pad,maxW=clamp(window.innerWidth*.18,110,180),maxH=clamp(window.innerHeight*.4,90,190);
+  const pad=mm.pad,maxW=clamp(window.innerWidth*.18,110,180);let maxH=clamp(window.innerHeight*.4,90,190);
+  {const gb=$('bGas');if(!gb.hidden){const room=gb.getBoundingClientRect().top-$('mmap').getBoundingClientRect().top-8;maxH=Math.max(50,Math.min(maxH,room));}}   // карта не наезжает на кнопку газа
   mm.sc=Math.min((maxW-2*pad)/(u1-u0),(maxH-2*pad)/(v1-v0));mm.minU=u0;mm.minV=v0;
   const cw=(u1-u0)*mm.sc+2*pad,ch=(v1-v0)*mm.sc+2*pad,dpr=mm.dpr=Math.min(window.devicePixelRatio||1,2);
   const cv=$('mmap');cv.style.width=cw+'px';cv.style.height=ch+'px';cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);
