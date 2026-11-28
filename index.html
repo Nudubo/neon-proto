@@ -59,17 +59,23 @@ th{color:var(--muted);font-weight:600}
 .hpbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--ok),var(--cyan));transition:width .15s}
 .hpbar.low i{background:linear-gradient(90deg,var(--warn),var(--amber))}
 .lab{font-size:11px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
-.tc{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);text-align:center;line-height:1}
-.place{font-size:34px;font-weight:700;text-shadow:0 0 12px rgba(34,229,255,.6)}
-.place small{font-size:16px;color:var(--muted)}
-.lapt{font-size:13px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.place{font-size:30px;font-weight:700;line-height:1;text-shadow:0 0 12px rgba(34,229,255,.6)}
+.place small{font-size:15px;color:var(--muted)}
+.lapt{font-size:12px;color:var(--muted);margin-bottom:2px;font-variant-numeric:tabular-nums}
+/* зеркало заднего вида: рамка; картинку рисует WebGL в этом прямоугольнике */
+#mirror{position:absolute;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(34vw,360px);height:calc(min(34vw,360px)*.27);border:2px solid rgba(34,229,255,.55);border-radius:10px;box-shadow:0 0 12px rgba(34,229,255,.25);box-sizing:border-box}
+#mirTxt{position:absolute;top:100%;left:-40px;right:-40px;margin-top:3px;text-align:center;font-size:11px;letter-spacing:.06em;color:var(--muted);text-shadow:0 0 4px #000;white-space:nowrap}
+#mirTxt.hot{color:var(--amber)}
+#mmap{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));border-radius:10px;background:rgba(10,8,22,.55);border:1px solid rgba(255,255,255,.14)}
+body.noMir #mirror{display:none}
+body.noMap #mmap{display:none}
 .tr{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:10px;align-items:center}
 .spd{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .spd small{font-size:11px;color:var(--muted);display:block}
 #pauseBtn{pointer-events:auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-size:16px}
 #warn{position:absolute;left:50%;transform:translateX(-50%);top:30%;font-size:22px;font-weight:700;color:var(--warn);text-shadow:0 0 14px var(--warn);opacity:0;transition:opacity .1s}
 #warnEdge{position:absolute;inset:0;box-shadow:inset 0 -60px 60px -40px rgba(255,59,92,0);transition:box-shadow .1s}
-#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:15px;color:var(--fg);background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:8px;opacity:0;transition:opacity .2s;white-space:nowrap}
+#toast{position:absolute;left:50%;top:calc(112px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:15px;color:var(--fg);background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:8px;opacity:0;transition:opacity .2s;white-space:nowrap}
 #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:96px;font-weight:700;color:var(--cyan);text-shadow:0 0 30px var(--cyan)}
 /* touch controls */
 .ctl{position:absolute;pointer-events:auto;touch-action:none;border:1px solid rgba(255,255,255,.22);background:rgba(20,16,40,.42);color:var(--fg);border-radius:18px;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
@@ -108,8 +114,9 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
 
 <div id="hud" hidden>
   <div id="warnEdge"></div>
-  <div class="tl"><div class="lab">Корпус <span id="hpTxt"></span></div><div class="hpbar" id="hpBar"><i id="hpFill"></i></div><div class="lab" id="effTxt"></div></div>
-  <div class="tc"><div class="place" id="placeTxt">1<small>/8</small></div><div class="lapt" id="lapTxt"></div></div>
+  <div class="tl"><div class="place" id="placeTxt">1<small>/8</small></div><div class="lapt" id="lapTxt"></div><div class="lab">Корпус <span id="hpTxt"></span></div><div class="hpbar" id="hpBar"><i id="hpFill"></i></div><div class="lab" id="effTxt"></div></div>
+  <div id="mirror"><div id="mirTxt"></div></div>
+  <canvas id="mmap" aria-label="Мини-карта"></canvas>
   <div class="tr"><div class="spd" id="spdTxt">0<small>км/ч</small></div><button id="pauseBtn" aria-label="Пауза и меню">II</button></div>
   <div id="warn"></div>
   <div id="toast"></div>
@@ -129,7 +136,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
   <div class="card">
     <div>
       <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип</h1>
-      <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 7 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). 8 машин (ты + 7 ботов). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
+      <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 7 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). 8 машин (ты + 7 ботов). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
     </div>
     <div class="grid2">
       <div><h2>Схема управления</h2><div class="row" id="optScheme"></div></div>
@@ -137,6 +144,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
         <h2 style="margin-top:12px">Руль</h2><div class="row" id="optSteer"></div><div class="row" id="optSens" style="margin-top:8px;align-items:center"></div>
         <h2 style="margin-top:12px">Боты</h2><div class="row" id="optDiff"></div>
         <h2 style="margin-top:12px">Камера</h2><div class="row" id="optCam"></div>
+        <h2 style="margin-top:12px">Экран</h2><div class="row" id="optView"></div>
         <h2 style="margin-top:12px">Трасса и круги</h2><div class="row" id="optTrack"></div><div class="row" id="optLaps" style="margin-top:8px"></div></div>
     </div>
     <div><h2>Машина</h2><div class="cars" id="optCar"></div></div>
@@ -265,7 +273,7 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x07060d);
 scene.fog=new THREE.Fog(0x07060d,110,750);
 const camera=new THREE.PerspectiveCamera(72,1,.5,2200);
-function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();checkRot();}
+function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();checkRot();if(typeof layoutMirror==='function'&&T){layoutMirror();buildMinimap();}}
 window.addEventListener('resize',resize);
 
 let trackGroup=null;
@@ -349,7 +357,7 @@ function makeCarMesh(ar,edge,isPlayer){
 }
 class Car{
   constructor(ar,isPlayer,skill,edge,slotIdx){
-    this.ar=ar;this.st=statsOf(ar);this.isPlayer=isPlayer;this.skill=skill;
+    this.ar=ar;this.st=statsOf(ar);this.isPlayer=isPlayer;this.skill=skill;this.edge=edge;
     this.p=-(slotIdx*8+4);this.d=(slotIdx%2?4.5:-4.5);this.a=0;this.v=0;this.steer=0;
     this.maxhp=this.st.hp;this.hp=this.maxhp;
     this.slots=[null,null,null];this.active=0;
@@ -363,7 +371,7 @@ class Car{
 }
 
 /* ---------- состояние игры ---------- */
-const cfg=Object.assign({scheme:'A',steer:'buttons',track:'long',laps:3,car:'sedan',diff:'hard',gas:'manual'},store.get('neonProto.cfg',{}));
+const cfg=Object.assign({scheme:'A',steer:'buttons',track:'long',laps:3,car:'sedan',diff:'hard',gas:'manual',mirror:true,minimap:true},store.get('neonProto.cfg',{}));
 if(cfg.scheme==='C')cfg.scheme='A';if(!cfg.gas)cfg.gas='manual';if(cfg.sens===undefined)cfg.sens=.35;
 if(!cfg.diff)cfg.diff='hard';
 let cars=[],player=null,proj=[],hazards=[],caps=[],fx=[];
@@ -801,7 +809,9 @@ function startRace(){
   $('bGas').hidden=cfg.gas!=='manual';
   const sl=cfg.steer==='slider';$('slider').hidden=!sl;$('bL').hidden=cfg.steer!=='buttons';$('bR').hidden=cfg.steer!=='buttons';
   if(cfg.steer==='tilt'){tilt.b0=null;enableTilt();}input.sv=0;
+  document.body.classList.toggle('noMir',!cfg.mirror);document.body.classList.toggle('noMap',!cfg.minimap);
   $('menu').hidden=true;$('results').hidden=true;$('hud').hidden=false;
+  layoutMirror();buildMinimap();
   renderSlots(true);checkRot();
 }
 function finishRace(){
@@ -886,6 +896,70 @@ function syncMeshes(){
   const tf=66+14*clamp(player.v/player.ph.vmax,0,1)+3*clamp(player.axf/G,0,1)+(player.boostT>0?4:0);camera.fov+=(tf-camera.fov)*.08;camera.updateProjectionMatrix();
 }
 
+/* ---------- зеркало заднего вида: вторая камера назад → текстура (отражена как в настоящем зеркале) → прямоугольник вверху ---------- */
+const mir={rt:null,cam:new THREE.PerspectiveCamera(22,3.7,.5,450),qs:new THREE.Scene(),qc:new THREE.OrthographicCamera(-1,1,1,-1,0,1),r:null,f:0};
+const WM={},WM2={};
+function layoutMirror(){
+  mir.r=null;if(!cfg.mirror||$('hud').hidden)return;
+  const b=$('mirror').getBoundingClientRect(),k=2,r={x:b.left+k,y:b.top+k,w:b.width-2*k,h:b.height-2*k};
+  if(r.w<20||r.h<10)return;
+  const pr=Math.min(renderer.getPixelRatio(),1.5),W_=Math.max(16,Math.round(r.w*pr)),H_=Math.max(8,Math.round(r.h*pr));
+  if(!mir.rt){mir.rt=new THREE.WebGLRenderTarget(W_,H_,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});mir.rt.texture.generateMipmaps=false;
+    mir.rt.texture.repeat.set(-1,1);mir.rt.texture.offset.set(1,0);   // отражение по горизонтали: кто сзади слева - слева в зеркале
+    mir.qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:mir.rt.texture,depthTest:false,depthWrite:false})));}
+  else mir.rt.setSize(W_,H_);
+  mir.cam.aspect=r.w/r.h;mir.cam.updateProjectionMatrix();mir.r=r;
+}
+function renderMirrorRT(){   // через кадр: вдвое дешевле для телефона
+  if(!mir.r)return;mir.f^=1;if(!mir.f)return;
+  const bx=Math.cos(camSteer),bz=Math.sin(camSteer);
+  const y0=worldOf(player.s,player.d,WM).y,yb=worldOf(player.s-40,player.d,WM2).y;
+  mir.cam.position.set(player.x-bx*1.2,y0+2.1,player.z-bz*1.2);mir.cam.lookAt(player.x-bx*40,yb+1,player.z-bz*40);
+  const vis=player.mesh.visible;player.mesh.visible=false;
+  renderer.setRenderTarget(mir.rt);renderer.render(scene,mir.cam);renderer.setRenderTarget(null);player.mesh.visible=vis;
+}
+function compositeMirror(){
+  if(!mir.r)return;const r=mir.r,y=window.innerHeight-r.y-r.h;
+  renderer.setScissorTest(true);renderer.setScissor(r.x,y,r.w,r.h);renderer.setViewport(r.x,y,r.w,r.h);
+  renderer.render(mir.qs,mir.qc);
+  renderer.setScissorTest(false);renderer.setViewport(0,0,window.innerWidth,window.innerHeight);
+}
+
+/* ---------- мини-карта: вся трасса сверху, боты - точки своих цветов, ты - стрелка, лидер - в жёлтом кольце ---------- */
+const mm={bg:null,sc:1,rot:false,minU:0,minV:0,pad:8,dpr:1,f:0};
+const mmU=(x,z)=>mm.rot?-z:x,mmV=(x,z)=>mm.rot?x:z;
+function buildMinimap(){
+  mm.bg=null;if(!cfg.minimap||$('hud').hidden)return;
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<T.N;i++){x0=Math.min(x0,T.px[i]);x1=Math.max(x1,T.px[i]);z0=Math.min(z0,T.pz[i]);z1=Math.max(z1,T.pz[i]);}
+  mm.rot=(z1-z0)>(x1-x0)*1.15;   // вытянутую по вертикали трассу кладём горизонтально (поворот, не зеркало)
+  let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(let i=0;i<T.N;i++){const u=mmU(T.px[i],T.pz[i]),v=mmV(T.px[i],T.pz[i]);u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}
+  const pad=mm.pad,maxW=clamp(window.innerWidth*.18,110,180),maxH=clamp(window.innerHeight*.4,90,190);
+  mm.sc=Math.min((maxW-2*pad)/(u1-u0),(maxH-2*pad)/(v1-v0));mm.minU=u0;mm.minV=v0;
+  const cw=(u1-u0)*mm.sc+2*pad,ch=(v1-v0)*mm.sc+2*pad,dpr=mm.dpr=Math.min(window.devicePixelRatio||1,2);
+  const cv=$('mmap');cv.style.width=cw+'px';cv.style.height=ch+'px';cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);
+  const bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const g=bg.getContext('2d');
+  const path=()=>{g.beginPath();for(let i=0;i<=T.N;i+=2){const j=i%T.N,[a,b]=mmXY(T.px[j],T.pz[j]);i?g.lineTo(a,b):g.moveTo(a,b);}g.closePath();};
+  g.lineJoin='round';g.lineCap='round';
+  path();g.strokeStyle='#2c2646';g.lineWidth=Math.max(4,30*mm.sc)*dpr;g.stroke();
+  path();g.strokeStyle='rgba(143,123,255,.75)';g.lineWidth=1.2*dpr;g.stroke();
+  {const [a,b]=mmXY(T.px[0],T.pz[0]),th=T.th[0],nu=mmU(-Math.sin(th),Math.cos(th)),nv=mmV(-Math.sin(th),Math.cos(th)),L=5*dpr;   // линия старта
+    g.beginPath();g.moveTo(a-nu*L,b-nv*L);g.lineTo(a+nu*L,b+nv*L);g.strokeStyle='#fff';g.lineWidth=2*dpr;g.stroke();}
+  mm.bg=bg;
+}
+function mmXY(x,z){return[((mmU(x,z)-mm.minU)*mm.sc+mm.pad)*mm.dpr,((mmV(x,z)-mm.minV)*mm.sc+mm.pad)*mm.dpr];}
+function drawMinimap(){
+  if(!mm.bg)return;mm.f^=1;if(!mm.f)return;
+  const cv=$('mmap'),g=cv.getContext('2d'),d=mm.dpr;g.clearRect(0,0,cv.width,cv.height);g.drawImage(mm.bg,0,0);
+  let ld=cars[0];for(const c of cars)if(c.p>ld.p)ld=c;
+  for(const c of cars){if(c.isPlayer)continue;const [a,b]=mmXY(c.x,c.z);
+    g.globalAlpha=c.wreckT>0?.35:1;g.beginPath();g.arc(a,b,3.2*d,0,TAU);g.fillStyle='#'+c.edge.toString(16).padStart(6,'0');g.fill();
+    if(c===ld){g.beginPath();g.arc(a,b,6*d,0,TAU);g.strokeStyle='#ffb020';g.lineWidth=1.6*d;g.stroke();}}
+  g.globalAlpha=1;
+  const [a,b]=mmXY(player.x,player.z),fu=mmU(Math.cos(player.psi),Math.sin(player.psi)),fv=mmV(Math.cos(player.psi),Math.sin(player.psi)),s=7*d;
+  g.beginPath();g.moveTo(a+fu*s,b+fv*s);g.lineTo(a-fu*s*.6-fv*s*.55,b-fv*s*.6+fu*s*.55);g.lineTo(a-fu*s*.6+fv*s*.55,b-fv*s*.6-fu*s*.55);g.closePath();
+  g.fillStyle='#fff';g.fill();g.strokeStyle=player===ld?'#ffb020':'#22e5ff';g.lineWidth=1.6*d;g.stroke();
+}
+
 /* ---------- HUD ---------- */
 let hudT=0,warnT=0,toastT=0,edgeT=0;
 function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;toastT=1.8;}
@@ -919,6 +993,10 @@ function hud(dt){
   $('hpBar').classList.toggle('low',hp<player.maxhp*.35);
   const ef=[];if(player.shieldT>0)ef.push('купол '+player.shieldT.toFixed(1));if(player.boostT>0)ef.push('разгон');if(player.slowT>0)ef.push('замедлен');if(player.invT>0)ef.push('неуязвим');if(player.drift)ef.push('занос');else if(player.slide)ef.push('сносит - тормози!');if(player.offroad)ef.push('песок');
   $('effTxt').textContent=ef.join(' · ');
+  if(mir.r){const o=findBehind(player,400),mt=$('mirTxt');   // подсказка под зеркалом: в 60 м назад достают Диски, Гончая и Гроза
+    if(!o){mt.textContent='сзади никого';mt.classList.remove('hot');}
+    else{const dd=Math.round(-wd(o.s-player.s)),has=pickIndexPeek()>=0,hot=dd<=60&&has;
+      mt.textContent='сзади '+o.ar.name.split(' ')[1]+' · '+dd+' м'+(hot?' · ▼ достанешь':'');mt.classList.toggle('hot',hot);}}
   if(cfg.scheme==='A')smartSort(player);renderSlots(false);
 }
 
@@ -983,6 +1061,9 @@ function renderMenu(){
   const tr=$('optTrack');tr.innerHTML='';
   tr.appendChild(optBtn('Кварталы и перевал','≈ 4,3 км: 4 шпильки, шикана, ловушка после прямой; круг ≈ 1:50',true,()=>{}));
   const cm=$('optCam');cm.innerHTML='';for(const k in CAMS)cm.appendChild(optBtn(CAMS[k].t,CAMS[k].d,(cfg.cam||'mid')===k,()=>{cfg.cam=k;renderMenu();}));
+  const vw=$('optView');vw.innerHTML='';
+  vw.appendChild(optBtn('Зеркало заднего вида','вверху: кто сзади; жёлтым - когда достанешь ▼',cfg.mirror,()=>{cfg.mirror=!cfg.mirror;renderMenu();}));
+  vw.appendChild(optBtn('Мини-карта','справа: ты - стрелка, лидер в жёлтом кольце',cfg.minimap,()=>{cfg.minimap=!cfg.minimap;renderMenu();}));
   const df=$('optDiff');df.innerHTML='';for(const k in DIFF)df.appendChild(optBtn(DIFF[k].t,DIFF[k].d,cfg.diff===k,()=>{cfg.diff=k;renderMenu();}));
   const lp=$('optLaps');lp.innerHTML='';for(let n=1;n<=5;n++)lp.appendChild(optBtn(n+(n===1?' круг':n<5?' круга':' кругов'),'',cfg.laps===n,()=>{cfg.laps=n;renderMenu();}));
   const cr=$('optCar');cr.innerHTML='';
@@ -1018,9 +1099,13 @@ function frame(t){
   let dt=Math.min(.1,(t-last)/1000);last=t;
   if(state==='menu'){menuCam(dt);}
   else{acc+=dt;while(acc>=1/60){step(1/60);acc-=1/60;}syncMeshes();hud(dt);}
-  renderer.render(scene,camera);requestAnimationFrame(frame);
+  const hudOn=state!=='menu'&&!$('hud').hidden;
+  if(hudOn)renderMirrorRT();
+  renderer.render(scene,camera);
+  if(hudOn){compositeMirror();drawMinimap();}
+  requestAnimationFrame(frame);
 }
-window.__dbg=()=>({L:Math.round(T.L),t:+raceT.toFixed(1),uses:useCount,dbgC,leaderChanges,storms:storms.length,proj:proj.length,haz:hazards.length,cars:cars.map(c=>({me:c.isPlayer,car:c.ar.id,p:Math.round(c.p),v:+c.v.toFixed(1),hp:Math.round(c.hp),sl:c.slots.map(s=>s?s.k:'-').join(','),wr:c.wreckT>0}))});
+window.__dbg=()=>({mir:mir.r&&{w:Math.round(mir.r.w),h:Math.round(mir.r.h)},mm:!!mm.bg&&{w:$('mmap').width,h:$('mmap').height,rot:mm.rot},mirTxt:$('mirTxt').textContent,L:Math.round(T.L),t:+raceT.toFixed(1),uses:useCount,dbgC,leaderChanges,storms:storms.length,proj:proj.length,haz:hazards.length,cars:cars.map(c=>({me:c.isPlayer,car:c.ar.id,p:Math.round(c.p),v:+c.v.toFixed(1),hp:Math.round(c.hp),sl:c.slots.map(s=>s?s.k:'-').join(','),wr:c.wreckT>0}))});
 renderMenu();resize();requestAnimationFrame(frame);
 })();
 </script>
