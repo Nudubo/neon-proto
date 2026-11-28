@@ -158,11 +158,13 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
 <div class="ov" id="menu">
   <div class="card">
     <div>
-      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип</h1>
+      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.3</small></h1>
       <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 8 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
     </div>
     <div class="grid2">
-      <div><h2>Схема управления</h2><div class="row" id="optScheme"></div></div>
+      <div><h2>Схема управления</h2><div class="row" id="optScheme"></div>
+        <div id="trkPrev" style="margin-top:16px;position:sticky;top:8px"><h2>Выбранная трасса</h2><img id="trkPrevImg" alt="" style="display:block;width:100%;aspect-ratio:32/17;border-radius:12px;background:#0b0a13;border:1px solid var(--line)"><div class="sub" style="margin-top:8px"><b id="trkPrevName" style="color:var(--fg);font-family:var(--display)"></b> · <span id="trkPrevDesc"></span></div>
+        <p class="sub" style="margin-top:4px;font-size:12px">Цвет - высота: голубой низ, розовый верх; белая точка - старт/финиш, зелёная - старт спринта, жёлтые - трамплины.</p></div></div>
       <div><h2>Газ</h2><div class="row" id="optGas"></div>
         <h2 style="margin-top:12px">Руль</h2><div class="row" id="optSteer"></div><div class="row" id="optSens" style="margin-top:8px;align-items:center"></div>
         <h2 style="margin-top:12px">Боты</h2><div class="row" id="optDiff"></div>
@@ -1251,6 +1253,7 @@ function trackThumb(id){   // схема трассы: контур с шири�
   return thumbs[id]=cv.toDataURL();
 }
 function renderMenu(){
+  {const tk=TRACKS[cfg.track]?cfg.track:'long';$('trkPrevImg').src=trackThumb(tk);$('trkPrevImg').alt='Схема трассы '+TRACKS[tk].t;$('trkPrevName').textContent=TRACKS[tk].t;$('trkPrevDesc').textContent=TRACKS[tk].d;}
   const sc=$('optScheme');sc.innerHTML='';for(const k in SCHEMES)sc.appendChild(optBtn(SCHEMES[k].t,SCHEMES[k].d,cfg.scheme===k,()=>{cfg.scheme=k;renderMenu();}));
   const gs=$('optGas');gs.innerHTML='';
   gs.appendChild(optBtn('Ручной газ','большая кнопка справа (держать)',cfg.gas==='manual',()=>{cfg.gas='manual';renderMenu();}));
