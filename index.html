@@ -162,7 +162,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
 <div class="ov" id="menu">
   <div class="card">
     <div>
-      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.6</small></h1>
+      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.7</small></h1>
       <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 8 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
     </div>
     <div class="grid2">
@@ -310,6 +310,12 @@ const TRACKS={
    surf:[{s0:580,s1:880,k:'dirt',d0:-1,d1:19},{s0:978,s1:1769,k:'dirt'}],
    jumps:[{s:700,len:14,lip:1.6,d0:-1,d1:19},{s:2150,len:16,lip:2.0,d0:-9,d1:9}],
    open:[{s0:2040,s1:2360,side:'R'}]},
+ vodosbros:{t:'Водосброс',d:'бетонная ливнёвка ≈ 2,8 км: стенки-полутруба, по которым едешь в виражах, вода по центру тормозит, два водослива-трамплина; круг ≈ 1:20',off:120,laps:3,
+   segs:[['S',420,0,0,39,0],['T',100,130,1,39,0],['S',150,0,2,39,0],['T',-30,150,2.5,39,0],['T',30,150,3,39,0],['S',200,0,4,39,0],['T',80,100,5,39,0],['S',250,0,6,39,0],['S',40,0,3,39,0],['S',270,0,3,39,0],['T',90,80,3,39,0],['S',200,0,3,22,0],['S',40,0,0,39,0],['S',325,0,0,39,0],['T',90,90,0,39,0]],
+   caps:[230,580,880,1220,1520,1910,2210,2610],
+   pipe:[{s0:0,s1:1859,b:8,R:12,bmax:55,blend:40},{s0:2099,s1:2834,b:8,R:12,bmax:55,blend:40}],
+   water:[{s0:0,s1:1819,w:3},{s0:2139,s1:2834,w:3}],
+   jumps:[{s:1410,len:14,lip:1.2},{s:2045,len:14,lip:1.2}]},
  uzel:{t:'Узел',d:'восьмёрка с мостом ≈ 2,8 км: подъём на мост через 3 поворота, шикана; круг ≈ 1:30',off:120,laps:3,
    segs:[['S',500,0,0,36,5],['T',90,60,0,32,3],['S',260,0,3,32,3],['T',90,45,5,28,0],['S',200,0,8,32,3],['T',90,80,11,32,2],
      ['S',330,0,11,30,0],['S',135,0,3,32,3],['T',-90,50,0,30,2],['S',250,0,0,34,5],['T',-40,60,0,28,2],['T',80,60,0,28,2],['T',-40,60,0,28,2],
@@ -350,13 +356,18 @@ function buildTrackData(def){
   const forks=(def.forks||[]).map(fk=>{for(let s=fk.s0;s<=fk.s1;s+=ds){const i=mod(Math.floor(s/ds),N),r=Math.min(sm_((s-fk.s0)/fk.tin),sm_((fk.s1-s)/fk.tout));hw[i]=hw[i]+(fk.hwF-hw[i])*r;sh[i]*=1-r;}
     const meds=[];for(let k=0;k+1<fk.lanes.length;k++)meds.push((fk.lanes[k].d1+fk.lanes[k+1].d0)/2);return Object.assign({meds},fk);});
   const openSide=new Int8Array(N);for(const o of(def.open||[]))for(let s=o.s0;s<=o.s1;s+=ds)openSide[mod(Math.floor(s/ds),N)]=o.side==='R'?1:-1;
-  return{L,N,ds,px,pz,py,sl,th:th_,k,hw,sh,corners,p2p,seam,finish:def.finish||0,caps:def.caps,def,jumps:def.jumps||[],openSide,forks,surf:def.surf||[]};
+  return{L,N,ds,px,pz,py,sl,th:th_,k,hw,sh,corners,p2p,seam,finish:def.finish||0,caps:def.caps,def,jumps:def.jumps||[],openSide,forks,surf:def.surf||[],pipe:def.pipe||[],water:def.water||[]};
 }
 let curTrack=null;
 function loadTrack(id){const def=TRACKS[id]||TRACKS.long;T=buildTrackData(def);curTrack=TRACKS[id]?id:'long';buildTrackMeshes();}
 function forkAt(s){for(const fk of T.forks){const r=s-fk.s0;if(r>=-150&&r<=fk.s1-fk.s0)return fk;}return null;}
 function mediansAt(s){const out=[];for(const fk of T.forks){const a=fk.s0+fk.tin,b=fk.s1-fk.tout;if(s<a||s>b)continue;const hm=2*Math.min(1,(s-a)/40<1?(x=>x*x*(3-2*x))((s-a)/40):1,(b-s)/40<1?(x=>x*x*(3-2*x))((b-s)/40):1);for(const dc of fk.meds)out.push({dc,hm});}return out;}
 function surfAt(s,d){for(const q of T.surf)if(s>=q.s0&&s<=q.s1&&(q.d0===undefined||(d>=q.d0&&d<=q.d1)))return q.k;return null;}
+function pipeAt(s){for(const p of T.pipe){if(s>=p.s0&&s<=p.s1){const k=Math.min(1,(s-p.s0)/p.blend,(p.s1-s)/p.blend);return{b:p.b,R:p.R,bm:Math.max(0,k)*p.bmax*DEG};}}return null;}
+function pipeBeta(pp,d){return pp&&Math.abs(d)>pp.b?Math.min((Math.abs(d)-pp.b)/pp.R,pp.bm):0;}
+function inWater(s,d){for(const w of T.water)if(s>=w.s0&&s<=w.s1&&Math.abs(d)<w.w)return true;return false;}
+function surfPos(s,d,o){worldOf(s,d,o);const pp=T.pipe.length?pipeAt(s):null,be=pipeBeta(pp,d);o.roll=0;   // точка на изогнутой стенке
+  if(be>0){const lat=Math.sign(d)*(pp.b+pp.R*Math.sin(be)+(Math.abs(d)-pp.b-pp.R*be)),dl=lat-d;o.x+=-Math.sin(o.th)*dl;o.z+=Math.cos(o.th)*dl;o.y+=pp.R*(1-Math.cos(be));o.roll=be*Math.sign(d);}return o;}
 const raceLen=()=>T.p2p?T.finish:cfg.laps*T.L;
 const hwAt=s=>T.hw[idxAt(s)],shAt=s=>T.sh[idxAt(s)];
 const idxAt=s=>{let i=Math.floor(s/T.ds)%T.N;return i<0?i+T.N:i;};
@@ -417,6 +428,14 @@ function buildTrackMeshes(){
   const strip=(s0,s1,fa,ya,fb,yb,mat)=>{const n=Math.max(2,Math.round((s1-s0)/T.ds)+1),pos=new Float32Array(n*6),idx=[];for(let q=0;q<n;q++){const s=s0+(s1-s0)*q/(n-1),i=idxAt(s),a=fa(s),b=fb(s);
       pos.set([T.px[i]+nx(i)*a,T.py[i]+ya,T.pz[i]+nz(i)*a,T.px[i]+nx(i)*b,T.py[i]+yb,T.pz[i]+nz(i)*b],q*6);if(q<n-1){const A=q*2;idx.push(A,A+2,A+1,A+1,A+2,A+3);}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);const m=new THREE.Mesh(g,mat);trackGroup.add(m);return m;};
+  {const pM=[new THREE.MeshBasicMaterial({color:0x26232f,side:THREE.DoubleSide}),new THREE.MeshBasicMaterial({color:0x2e2a3a,side:THREE.DoubleSide})],wM=new THREE.MeshBasicMaterial({color:0x1d6a9a,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}),eM=new THREE.LineBasicMaterial({color:0x22e5ff});
+    for(const p of T.pipe)for(const sd of[-1,1])for(let k=0;k<6;k++){const n=Math.round((p.s1-p.s0)/T.ds)+1,pos=new Float32Array(n*6),idx=[],lip=[];
+      for(let q=0;q<n;q++){const s=p.s0+(p.s1-p.s0)*q/(n-1),i=idxAt(s),pp=pipeAt(s),b1=pp.bm*k/6,b2=pp.bm*(k+1)/6,l1=sd*(p.b+p.R*Math.sin(b1)),l2=sd*(p.b+p.R*Math.sin(b2));
+        pos.set([T.px[i]+nx(i)*l1,T.py[i]+p.R*(1-Math.cos(b1)),T.pz[i]+nz(i)*l1,T.px[i]+nx(i)*l2,T.py[i]+p.R*(1-Math.cos(b2)),T.pz[i]+nz(i)*l2],q*6);if(q<n-1){const A=q*2;idx.push(A,A+2,A+1,A+1,A+2,A+3);}
+        if(k===5&&q%2===0)lip.push(new THREE.Vector3(pos[q*6+3],pos[q*6+4]+.05,pos[q*6+5]));}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);trackGroup.add(new THREE.Mesh(g,pM[k%2]));
+      if(lip.length)trackGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lip),eM));}
+    for(const w of T.water)strip(w.s0,w.s1,()=>-w.w,.04,()=>w.w,.04,wM);}
   {const dirtM=new THREE.MeshBasicMaterial({color:0x3a2614,side:THREE.DoubleSide});for(const q of T.surf)strip(q.s0,q.s1,s=>q.d0!==undefined?q.d0:-hwAt(s),.02,s=>q.d1!==undefined?q.d1:hwAt(s),.02,dirtM);}
   {const medM=new THREE.MeshBasicMaterial({color:0xffb020,side:THREE.DoubleSide}),medT=new THREE.MeshBasicMaterial({color:0x2a2440,side:THREE.DoubleSide}),roofM=new THREE.MeshBasicMaterial({color:0x15131f,side:THREE.DoubleSide}),roofE=new THREE.MeshBasicMaterial({color:0x8f7bff,side:THREE.DoubleSide});
     for(const fk of T.forks){const a=fk.s0+fk.tin,b=fk.s1-fk.tout,hmF=s=>{const m=mediansAt(s);return m.length?m[0].hm:0;};
@@ -541,7 +560,7 @@ function buildCaps(){
       const mesh=new THREE.Mesh(capGeo,new THREE.MeshBasicMaterial({color:ITEMS[type].color}));
       const c={s:mod(s0,T.L),d,type,active:true,resp:0,mesh};setCapMesh(c);scene.add(mesh);caps.push(c);}}
 }
-function setCapMesh(c){const o=worldOf(c.s,c.d,{});c.mesh.position.set(o.x,o.y+(c.air?3.2:1.3),o.z);c.mesh.material.color.setHex(ITEMS[c.type].color);c.mesh.visible=c.active;}
+function setCapMesh(c){const o=surfPos(c.s,c.d,{});c.mesh.position.set(o.x,o.y+(c.air?3.2:1.3),o.z);c.mesh.material.color.setHex(ITEMS[c.type].color);c.mesh.visible=c.active;}
 
 /* ---------- урон и эффекты ---------- */
 const DMG=1;   // v4.8: урон по пропорциям Blur (1 сегмент = 20 hp), множитель не нужен
@@ -774,7 +793,7 @@ function randn(){let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.rand
 function buildProfile(c){   // профиль целевой скорости бота: предел в повороте + обратный проход по тормозному пути
   const P=c.ph,D=DIFF[cfg.diff],N=T.N,vp=new Float32Array(N);
   const kmu=.92-D.e,mu=Math.min(P.muF,P.muR),vtop=P.vmax*c.skill*1.03;
-  for(let i=0;i<N;i++){const k=Math.abs(T.k[i]);vp[i]=k<1e-4?vtop:Math.min(vtop,Math.sqrt(kmu*mu*G*(1/k+.1*T.hw[i])));}
+  for(let i=0;i<N;i++){const k=Math.abs(T.k[i]);vp[i]=k<1e-4?vtop:Math.min(vtop,Math.sqrt(kmu*mu*G*(1/k+.1*T.hw[i]))*(T.pipe.length&&pipeAt(i*T.ds)?1.1:1));}   // в трубе вираж держит быстрее
   const dec=2*.8*P.Bg*G*T.ds;
   for(let it=0;it<2;it++)for(let i=N-1;i>=0;i--){const j=(i+1)%N;vp[i]=Math.min(vp[i],Math.sqrt(vp[j]*vp[j]+dec));}
   c.ai.vp=vp;c.ai.I=0;c.ai.ou=0;c.ai.lateT=8+Math.random()*12;c.ai.lateOn=0;}
@@ -799,6 +818,7 @@ function botInput(c,dt){
       if(c.hp<c.maxhp*.4)w[0]+=30;if(c.ar.id==='rally')L.forEach((l,k)=>{if(l.surf==='dirt')w[k]+=25;});
       let r=Math.random()*w.reduce((a,b)=>a+b,0),k=0;for(;k<n-1;k++){r-=w[k];if(r<=0)break;}c.ai.lane_={fk,k};}
     const ln=fk.lanes[c.ai.lane_.k];td=(ln.d0+ln.d1)/2*Math.min(1,h/fk.hwF);c.ai.capLock=false;}else c.ai.lane_=null;}
+  if(T.pipe.length&&pipeAt(s)&&!c.ai.capLock){const kk=kAvg(s,0,look*1.3);if(Math.abs(kk)<.002)td=(c.d>=0?5:-5);else{const bs=clamp(.6*Math.atan(v*v*Math.abs(kk)/G),0,40*DEG);td=-Math.sign(kk)*(8+12*bs);}}
   td=clamp(td,-h+1.8,h-1.8);
   // pure pursuit к точке линии гонки
   const Ld=8+.5*v;worldOf(s+Ld,td,W2);
@@ -891,6 +911,10 @@ function physics(c,dt,inp){
   c.noGasT=Math.max(0,(c.noGasT||0)-dt);c.steerMulT=Math.max(0,(c.steerMulT||0)-dt);c.stab2T=Math.max(0,c.stab2T-dt);
   if(c.airBrakeT>0){c.airBrakeT-=dt;if(c.airBrakeT<=0&&c.abBurst){c.abBurst=false;c.nitroT=1;c.nitroAge=1.3;}}
   if(c.nitroT>0){c.nitroT-=dt;c.nitroAge+=dt;}
+  if(T.pipe.length&&!(c.hY>0)){const pp=pipeAt(c.s),be=pipeBeta(pp,c.d);c.beta_=be;
+    if(be>0){const ad=-Math.sign(c.d)*G*Math.sin(be)*.7*dt,th=T.th[c.si],nx=-Math.sin(th),nz=Math.cos(th),cp=Math.cos(c.psi),sp=Math.sin(c.psi);c.vx+=ad*(nx*cp+nz*sp);c.vy+=ad*(-nx*sp+nz*cp);}}else c.beta_=0;
+  c.wet=T.water.length&&!(c.hY>0)&&inWater(c.s,c.d);
+  if(c.wet&&c.vx>1){const wm=['super','hyper','ecoupe'].includes(c.ar.id)?1.3:['rally','gelik','pickup'].includes(c.ar.id)?.7:1;c.vx-=(1.2+.045*c.vx)*wm*dt;if(c.isPlayer&&Math.random()<.3)ringFx(c,0x4fc3ff);}
   if(c.kick){const th=T.th[c.si],nx=-Math.sin(th),nz=Math.cos(th),cp=Math.cos(c.psi),sp=Math.sin(c.psi);   // боковой импульс (Импульс)
     c.vx+=c.kick*(nx*cp+nz*sp);c.vy+=c.kick*(-nx*sp+nz*cp);c.kick=0;c.stab2T=Math.max(c.stab2T,.5);}
   c.steer=inp.steer;
@@ -925,7 +949,7 @@ function physics(c,dt,inp){
     const roll=1-.10*P.h*Math.abs(c.ayf)/G;
     c.landT=Math.max(0,(c.landT||0)-h);const gD=(c.shieldT>0?1.1:1)*(c.airBrakeT>0?1.3:1)*(c.landT>0?.7:1);   // v4.4 под Куполом +10 % сцепления: вход в поворот мягче (по ощущениям пользователя от Blur)
     const dirt=T.surf.length&&surfAt(c.s,c.d)==='dirt',kS=dirt?(P.id==='rally'?1:P.id==='hyper'?.72:.8):1;
-    const hyK=(P.id==='hyper'?1+.08*(c.vx/P.vmax)**2:1)*kS;   // + грунт: обычные ×0,8, ралли ×1,0, гипер ×0,72   // гиперкар стабилен только на скорости
+    const hyK=(P.id==='hyper'?1+.08*(c.vx/P.vmax)**2:1)*kS*(c.beta_>0?Math.max(.6,Math.cos(c.beta_)):1)*(c.wet?.75:1);   // + грунт: обычные ×0,8, ралли ×1,0, гипер ×0,72   // гиперкар стабилен только на скорости
     const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?P.sand:1)*gD*hyK,muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?P.sand:1)*gD*hyK*(c.slideT>0?.82:(c.btOn&&P.prof==='grip'?.9:1));
     const vxs=Math.max(c.vx,4);
     const aF=dl-Math.atan2(c.vy+P.a*c.r,vxs),aR=-Math.atan2(c.vy-P.b*c.r,vxs);
@@ -1110,10 +1134,10 @@ function step(dt){
 }
 function syncMeshes(){
   for(const c of cars){
-    worldOf(c.s,c.d,W1);c.mesh.position.set(c.x,W1.y,c.z);
+    surfPos(c.s,c.d,W1);c.mesh.position.set(T.pipe.length?W1.x:c.x,W1.y,T.pipe.length?W1.z:c.z);
     c.mesh.rotation.y=-c.psi;c.mesh.rotation.z=Math.atan(W1.sl);
     c.mesh.position.y+=(c.hY||0)+(c.rampH||0)+(c.fallY||0);
-    if(c.hopT>0){const k=1-c.hopT/c.hopD;c.mesh.position.y+=c.hopH*Math.sin(Math.PI*k);c.mesh.rotation.x=c.hopDir*TAU*k;}else c.mesh.rotation.x=0;   // подрыв: подбросило и крутануло через бок
+    if(c.hopT>0){const k=1-c.hopT/c.hopD;c.mesh.position.y+=c.hopH*Math.sin(Math.PI*k);c.mesh.rotation.x=c.hopDir*TAU*k;}else c.mesh.rotation.x=-(W1.roll||0);   // крен на стенке трубы   // подрыв: подбросило и крутануло через бок
     c.mesh.visible=c.wreckT>0?(Math.floor(now*12)%2===0):(c.invT>0?(Math.floor(now*10)%3!==0):true);
     c.shMesh.visible=c.shieldT>0;if(c.shieldT>0){c.domeFlash=Math.max(0,(c.domeFlash||0)-.06);c.shMesh.material.opacity=.55+.45*c.domeFlash;c.shMesh.scale.setScalar(1+.08*c.domeFlash);}
   }
