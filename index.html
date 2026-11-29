@@ -162,7 +162,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
 <div class="ov" id="menu">
   <div class="card">
     <div>
-      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.8</small></h1>
+      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.9</small></h1>
       <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 8 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
     </div>
     <div class="grid2">
@@ -528,7 +528,7 @@ class Car{
 
 /* ---------- состояние игры ---------- */
 const cfg=Object.assign({scheme:'A',steer:'buttons',track:'long',laps:3,car:'sedan',diff:'hard',gas:'manual',mirror:true,minimap:true},store.get('neonProto.cfg',{}));
-if(cfg.scheme==='C')cfg.scheme='A';if(!cfg.gas)cfg.gas='manual';if(cfg.sens===undefined||cfg.sensVer!==2){cfg.sens=.30;cfg.sensVer=2;}   // v5.8: по умолчанию 30 (разово сбрасывает сохранённое 35)
+if(cfg.scheme==='C')cfg.scheme='A';if(!cfg.gas)cfg.gas='manual';if(cfg.sens===undefined||cfg.sensVer!==3){cfg.sens=.25;cfg.sensVer=3;}   // v5.9: по умолчанию 25 (разово сбрасывает сохранённое)
 if(!cfg.diff)cfg.diff='hard';
 let cars=[],player=null,proj=[],hazards=[],caps=[],fx=[];
 let camShake=0,camN=0,camAB=0;
