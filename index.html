@@ -69,6 +69,9 @@ th{color:var(--muted);font-weight:600}
 #mirror{position:absolute;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(34vw,360px);height:calc(min(34vw,360px)*.27);border:2px solid rgba(34,229,255,.55);border-radius:10px;box-shadow:0 0 12px rgba(34,229,255,.25);box-sizing:border-box}
 #mirTxt{position:absolute;top:100%;left:-40px;right:-40px;margin-top:3px;text-align:center;font-size:11px;letter-spacing:.06em;color:var(--muted);text-shadow:0 0 4px #000;white-space:nowrap}
 #mirTxt.hot{color:var(--amber)}
+#forkHint{position:absolute;left:50%;transform:translateX(-50%);top:38%;display:flex;gap:18px;font-size:15px;font-weight:700;letter-spacing:.06em;color:rgba(236,233,247,.55);text-shadow:0 0 6px #000;white-space:nowrap;pointer-events:none}
+#forkHint b{padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(16,13,30,.55)}
+#forkHint b.on{color:#05040a;background:var(--cyan);border-color:var(--cyan)}
 #fanPop{position:absolute;left:50%;transform:translateX(-50%);top:calc(min(34vw,360px)*.27 + 28px + env(safe-area-inset-top,0px));font-size:14px;font-weight:700;color:var(--amber);text-shadow:0 0 10px rgba(255,176,32,.7);opacity:0;transition:opacity .15s;white-space:nowrap}
 #fanPop.big{font-size:20px;color:#fff;text-shadow:0 0 14px var(--mag)}
 #mmap{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));border-radius:10px;background:rgba(10,8,22,.55);border:1px solid rgba(255,255,255,.14)}
@@ -138,6 +141,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
   <div id="warnEdge"></div><div id="nitroFx"></div>
   <div class="tl"><div class="place" id="placeTxt">1<small>/8</small></div><div class="lapt" id="lapTxt"></div><div class="lab">Корпус <span id="hpTxt"></span></div><div class="hpbar" id="hpBar"><i id="hpFill"></i></div><div class="lab" id="effTxt"></div><div class="lab" id="scoreTxt" style="color:var(--amber)"></div></div>
   <div id="fanPop"></div>
+  <div id="forkHint"></div>
   <div id="mirror"><div id="mirTxt"></div></div>
   <canvas id="mmap" aria-label="Мини-карта"></canvas>
   <div class="tr"><div class="spd" id="spdTxt">0<small>км/ч</small></div><button id="pauseBtn" aria-label="Пауза и меню">II</button></div>
@@ -158,7 +162,7 @@ body.schA .slot.first{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber
 <div class="ov" id="menu">
   <div class="card">
     <div>
-      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.5</small></h1>
+      <h1><b>НЕОН</b>·<i>ГОНКА</i> прототип <small style="font-size:13px;color:var(--muted);letter-spacing:.04em">v5.6</small></h1>
       <p class="sub">Серые коробки на выброс: проверяем управление, длину круга, здоровье и 8 усилений (⚡ Гроза бьёт по лидеру, где бы он ни был). Играть лучше горизонтально. Справа газ и тормоз (тормоз + руль = короткий занос для шпильки), слева руль, огонь ▲/▼ и слоты. Вверху зеркало заднего вида (жёлтая подпись - сзади цель в 60 м, бей ▼), справа мини-карта. На компьютере: ↑/W газ, пробел тормоз, ← → руль, E огонь вперёд, Q назад, 1-3 слоты, R сброс.</p>
     </div>
     <div class="grid2">
@@ -297,6 +301,15 @@ const TRACKS={
    segs:[['S',120,0,40,28,0],['S',70,0,32,28,0],['S',26,0,32,30,0],['S',70,0,24,28,0],['S',26,0,24,30,0],['S',70,0,16,28,0],['S',26,0,16,30,0],['S',70,0,8,28,0],['S',70,0,8,30,0],['T',90,35,7,30,0],['S',180,0,3,28,0],['T',90,40,2,30,0],['S',481,0,30,28,0],['T',90,30,31,28,0],['S',60,0,33,26,0],['T',-90,28,34,26,0],['S',90,0,36,26,0],['T',90,28,37,26,0],['S',79,0,39,26,0],['T',90,30,40,28,0]],
    caps:[280,580,830,1060,1460,1710],
    jumps:[{s:122,len:12,lip:1.4},{s:218,len:12,lip:1.4},{s:314,len:12,lip:1.4}]},
+ mirazh:{t:'Мираж-66',d:'ночная пустыня ≈ 3,8 км: развилки МОТЕЛЬ/АНГАР и ТОННЕЛЬ/ТРАМПЛИН/МОСТ (над обрывом), грунтовый блок - для ралли; круг ≈ 2:00',off:130,laps:2,
+   segs:[['S',400,0,0,36,8],['T',90,120,0,36,8],['S',520,0,0,34,6],['T',50,90,4,32,8],['T',-50,90,8,32,8],['S',200,0,12,32,8],['T',180,36,13,36,10],['S',320,0,14,32,8],['T',-90,50,14,32,6],['S',700,0,14,36,6],['T',90,70,12,34,6],['S',180,0,8,34,6],['T',-30,120,6,34,6],['T',30,120,4,34,6],['S',178,0,1,34,6],['T',90,60,0,36,8]],
+   caps:[150,510,{s:660,lane:0,type:'dome'},{s:724,lane:1,type:'hound',air:true},1190,1520,1900,{s:2230,lane:0,type:'repair'},{s:2190,lane:1,type:'zap',air:true},{s:2230,lane:2,type:'nitro'},2710,3040,3370,3700],
+   forks:[
+     {s0:520,s1:940,tin:60,tout:60,hwF:19,lanes:[{d0:-19,d1:-5,kind:'building',label:'МОТЕЛЬ',roof:[690,760]},{d0:-1,d1:19,kind:'jump',label:'АНГАР',surf:'dirt'}]},
+     {s0:1900,s1:2500,tin:80,tout:80,hwF:29,lanes:[{d0:-29,d1:-13,kind:'tunnel',label:'ТОННЕЛЬ',roof:[2000,2400]},{d0:-9,d1:9,kind:'jump',label:'ТРАМПЛИН'},{d0:13,d1:29,kind:'bridge',label:'МОСТ'}]}],
+   surf:[{s0:580,s1:880,k:'dirt',d0:-1,d1:19},{s0:978,s1:1769,k:'dirt'}],
+   jumps:[{s:700,len:14,lip:1.6,d0:-1,d1:19},{s:2150,len:16,lip:2.0,d0:-9,d1:9}],
+   open:[{s0:2040,s1:2360,side:'R'}]},
  uzel:{t:'Узел',d:'восьмёрка с мостом ≈ 2,8 км: подъём на мост через 3 поворота, шикана; круг ≈ 1:30',off:120,laps:3,
    segs:[['S',500,0,0,36,5],['T',90,60,0,32,3],['S',260,0,3,32,3],['T',90,45,5,28,0],['S',200,0,8,32,3],['T',90,80,11,32,2],
      ['S',330,0,11,30,0],['S',135,0,3,32,3],['T',-90,50,0,30,2],['S',250,0,0,34,5],['T',-40,60,0,28,2],['T',80,60,0,28,2],['T',-40,60,0,28,2],
@@ -333,11 +346,17 @@ function buildTrackData(def){
   // p2p: массивы «кольцевые», но между концом полотна (seam) и его началом (seam+1) - разрыв; финиш за 150 м до конца
   const seam=p2p?N-1-off:-1;
   if(p2p){for(const i of[seam,(seam+1)%N]){th_[i]=th_[(i+(i===seam?-1:1)+N)%N];}}
+  const sm_=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  const forks=(def.forks||[]).map(fk=>{for(let s=fk.s0;s<=fk.s1;s+=ds){const i=mod(Math.floor(s/ds),N),r=Math.min(sm_((s-fk.s0)/fk.tin),sm_((fk.s1-s)/fk.tout));hw[i]=hw[i]+(fk.hwF-hw[i])*r;sh[i]*=1-r;}
+    const meds=[];for(let k=0;k+1<fk.lanes.length;k++)meds.push((fk.lanes[k].d1+fk.lanes[k+1].d0)/2);return Object.assign({meds},fk);});
   const openSide=new Int8Array(N);for(const o of(def.open||[]))for(let s=o.s0;s<=o.s1;s+=ds)openSide[mod(Math.floor(s/ds),N)]=o.side==='R'?1:-1;
-  return{L,N,ds,px,pz,py,sl,th:th_,k,hw,sh,corners,p2p,seam,finish:def.finish||0,caps:def.caps,def,jumps:def.jumps||[],openSide};
+  return{L,N,ds,px,pz,py,sl,th:th_,k,hw,sh,corners,p2p,seam,finish:def.finish||0,caps:def.caps,def,jumps:def.jumps||[],openSide,forks,surf:def.surf||[]};
 }
 let curTrack=null;
 function loadTrack(id){const def=TRACKS[id]||TRACKS.long;T=buildTrackData(def);curTrack=TRACKS[id]?id:'long';buildTrackMeshes();}
+function forkAt(s){for(const fk of T.forks){const r=s-fk.s0;if(r>=-150&&r<=fk.s1-fk.s0)return fk;}return null;}
+function mediansAt(s){const out=[];for(const fk of T.forks){const a=fk.s0+fk.tin,b=fk.s1-fk.tout;if(s<a||s>b)continue;const hm=2*Math.min(1,(s-a)/40<1?(x=>x*x*(3-2*x))((s-a)/40):1,(b-s)/40<1?(x=>x*x*(3-2*x))((b-s)/40):1);for(const dc of fk.meds)out.push({dc,hm});}return out;}
+function surfAt(s,d){for(const q of T.surf)if(s>=q.s0&&s<=q.s1&&(q.d0===undefined||(d>=q.d0&&d<=q.d1)))return q.k;return null;}
 const raceLen=()=>T.p2p?T.finish:cfg.laps*T.L;
 const hwAt=s=>T.hw[idxAt(s)],shAt=s=>T.sh[idxAt(s)];
 const idxAt=s=>{let i=Math.floor(s/T.ds)%T.N;return i<0?i+T.N:i;};
@@ -395,9 +414,17 @@ function buildTrackMeshes(){
     for(let i=0;i<N;i+=3){const sd=T.openSide[i];if(!sd)continue;const w=new THREE.Mesh(new THREE.PlaneGeometry(6.5,60),wm),dd=(edge(i)+30)*sd;w.rotation.x=-Math.PI/2;w.rotation.z=-T.th[i];
       w.position.set(T.px[i]+nx(i)*dd,T.py[i]-3,T.pz[i]+nz(i)*dd);trackGroup.add(w);
       if(i%9===0){const p=new THREE.Mesh(new THREE.BoxGeometry(.25,.9,.25),pm2);const de=(edge(i)+.4)*sd;p.position.set(T.px[i]+nx(i)*de,T.py[i]+.45,T.pz[i]+nz(i)*de);trackGroup.add(p);}}}
-  for(const j of T.jumps){const i0=idxAt(j.s+j.len/2),hwj=T.hw[i0],ang=Math.atan(j.lip/j.len);   // трамплин: наклонная плита во всю ширину + неоновая кромка
-    const g=new THREE.Group(),plate=new THREE.Mesh(new THREE.BoxGeometry(j.len,.25,2*hwj),new THREE.MeshBasicMaterial({color:0x2a2440}));plate.rotation.z=ang;plate.position.y=j.lip/2;g.add(plate);
-    const lip=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,2*hwj),new THREE.MeshBasicMaterial({color:0xffb020}));lip.position.set(j.len/2,j.lip,0);g.add(lip);
+  const strip=(s0,s1,fa,ya,fb,yb,mat)=>{const n=Math.max(2,Math.round((s1-s0)/T.ds)+1),pos=new Float32Array(n*6),idx=[];for(let q=0;q<n;q++){const s=s0+(s1-s0)*q/(n-1),i=idxAt(s),a=fa(s),b=fb(s);
+      pos.set([T.px[i]+nx(i)*a,T.py[i]+ya,T.pz[i]+nz(i)*a,T.px[i]+nx(i)*b,T.py[i]+yb,T.pz[i]+nz(i)*b],q*6);if(q<n-1){const A=q*2;idx.push(A,A+2,A+1,A+1,A+2,A+3);}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);const m=new THREE.Mesh(g,mat);trackGroup.add(m);return m;};
+  {const dirtM=new THREE.MeshBasicMaterial({color:0x3a2614,side:THREE.DoubleSide});for(const q of T.surf)strip(q.s0,q.s1,s=>q.d0!==undefined?q.d0:-hwAt(s),.02,s=>q.d1!==undefined?q.d1:hwAt(s),.02,dirtM);}
+  {const medM=new THREE.MeshBasicMaterial({color:0xffb020,side:THREE.DoubleSide}),medT=new THREE.MeshBasicMaterial({color:0x2a2440,side:THREE.DoubleSide}),roofM=new THREE.MeshBasicMaterial({color:0x15131f,side:THREE.DoubleSide}),roofE=new THREE.MeshBasicMaterial({color:0x8f7bff,side:THREE.DoubleSide});
+    for(const fk of T.forks){const a=fk.s0+fk.tin,b=fk.s1-fk.tout,hmF=s=>{const m=mediansAt(s);return m.length?m[0].hm:0;};
+      for(const dc of fk.meds){strip(a,b,s=>dc-hmF(s),0,s=>dc-hmF(s),1.2,medM);strip(a,b,s=>dc+hmF(s),0,s=>dc+hmF(s),1.2,medM);strip(a,b,s=>dc-hmF(s),1.2,s=>dc+hmF(s),1.2,medT);}
+      for(const ln of fk.lanes)if(ln.roof){strip(ln.roof[0],ln.roof[1],()=>ln.d0,6.5,()=>ln.d1,6.5,roofM);strip(ln.roof[0],ln.roof[1],()=>ln.d0,6.4,()=>ln.d0,6.9,roofE);strip(ln.roof[0],ln.roof[1],()=>ln.d1,6.4,()=>ln.d1,6.9,roofE);}}}
+  for(const j of T.jumps){const i0=idxAt(j.s+j.len/2),hwj=j.d0!==undefined?(j.d1-j.d0)/2:T.hw[i0],jc=j.d0!==undefined?(j.d0+j.d1)/2:0,ang=Math.atan(j.lip/j.len);   // трамплин: наклонная плита во всю ширину + неоновая кромка
+    const g=new THREE.Group(),plate=new THREE.Mesh(new THREE.BoxGeometry(j.len,.25,2*hwj),new THREE.MeshBasicMaterial({color:0x2a2440}));plate.rotation.z=ang;plate.position.set(0,j.lip/2,jc);g.add(plate);
+    const lip=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,2*hwj),new THREE.MeshBasicMaterial({color:0xffb020}));lip.position.set(j.len/2,j.lip,jc);g.add(lip);
     g.position.set(T.px[i0],T.py[i0],T.pz[i0]);g.rotation.y=-T.th[i0];trackGroup.add(g);}
   const dash=[];for(const f of[-1/3,1/3])for(let i=0;i<N;i+=6){const j=(i+2)%N;if(Math.hypot(T.px[j]-T.px[i],T.pz[j]-T.pz[i])>8)continue;dash.push(new THREE.Vector3(T.px[i]+nx(i)*T.hw[i]*f,T.py[i]+.05,T.pz[i]+nz(i)*T.hw[i]*f),new THREE.Vector3(T.px[j]+nx(j)*T.hw[j]*f,T.py[j]+.05,T.pz[j]+nz(j)*T.hw[j]*f));}
   trackGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(dash),new THREE.LineBasicMaterial({color:0x3a3556})));
@@ -506,12 +533,15 @@ function resetMetrics(){fanMult=1;fanLast=-9;driftAcc=0;met={score:0,picked:0,us
 const capGeo=new THREE.OctahedronGeometry(.85);
 function buildCaps(){
   for(const c of caps)scene.remove(c.mesh);caps=[];
-  for(const s0 of T.caps){const h=hwAt(s0);
+  for(const s0 of T.caps){
+    if(typeof s0==='object'){const fk=T.forks.find(x=>s0.s>=x.s0&&s0.s<=x.s1),ln=fk&&fk.lanes[s0.lane],d=ln?(ln.d0+ln.d1)/2:0,type=s0.type;
+      const mesh=new THREE.Mesh(capGeo,new THREE.MeshBasicMaterial({color:ITEMS[type].color}));const c={s:mod(s0.s,T.L),d,type,active:true,resp:0,mesh,air:!!s0.air};setCapMesh(c);scene.add(mesh);caps.push(c);continue;}
+    const h=hwAt(s0);
     for(const f of[-.73,-.36,0,.36,.73]){const d=f*h;const type=rollItem();
       const mesh=new THREE.Mesh(capGeo,new THREE.MeshBasicMaterial({color:ITEMS[type].color}));
       const c={s:mod(s0,T.L),d,type,active:true,resp:0,mesh};setCapMesh(c);scene.add(mesh);caps.push(c);}}
 }
-function setCapMesh(c){const o=worldOf(c.s,c.d,{});c.mesh.position.set(o.x,o.y+1.3,o.z);c.mesh.material.color.setHex(ITEMS[c.type].color);c.mesh.visible=c.active;}
+function setCapMesh(c){const o=worldOf(c.s,c.d,{});c.mesh.position.set(o.x,o.y+(c.air?3.2:1.3),o.z);c.mesh.material.color.setHex(ITEMS[c.type].color);c.mesh.visible=c.active;}
 
 /* ---------- урон и эффекты ---------- */
 const DMG=1;   // v4.8: урон по пропорциям Blur (1 сегмент = 20 hp), множитель не нужен
@@ -675,7 +705,7 @@ function updProj(dt){
     }else{ // disc
       if(p.s0===undefined)p.s0=p.s;
       p.s+=p.vs*dt;p.d+=p.vd*dt;
-      if(Math.abs(wd(p.s-p.s0))>220||Math.abs(p.vs)<8){killProj(p);continue;}   // v5.4: своя дальность, на дороге не остаются
+      if(Math.abs(wd(p.s-p.s0))>220||Math.abs(p.vs)<8||(T.forks.length&&mediansAt(p.s).some(m=>Math.abs(p.d-m.dc)<m.hm))){killProj(p);continue;}   // v5.4: своя дальность, на дороге не остаются
       {const e=hwAt(p.s)+shAt(p.s)-.6;if(Math.abs(p.d)>e){if(p.bounce>0){p.bounce--;p.vd=-p.vd;p.d=Math.sign(p.d)*e;}else{killProj(p);continue;}}}
       let gone=false;
       for(const o of cars){if(o.wreckT>0)continue;if(o===p.owner&&p.age<.4)continue;
@@ -764,6 +794,11 @@ function botInput(c,dt){
   if(!c.ai.capLock)for(const o of cars){if(o===c)continue;const g=wd(o.s-s);if(g>0&&g<14&&Math.abs(o.d-c.d)<2.4&&o.v<c.v)td=c.d+(o.d>c.d?-3.5:3.5);}
   if(c.ai.char==='aggr'&&!c.ai.capLock){const o=findAhead(c,12);if(o&&o.v<c.v+3)td=o.d;}
   {const os=T.openSide[idxAt(s+10)];if(os>0)td=Math.min(td,h-5);else if(os<0)td=Math.max(td,-h+5);}
+  {const fk=T.forks.length?forkAt(s):null;if(fk){if(!c.ai.lane_||c.ai.lane_.fk!==fk){const ch=c.ai.char,L=fk.lanes,n=L.length;let w;
+      if(n===3)w=ch==='aggr'?[15,50,35]:ch==='def'?[60,25,15]:[34,33,33];else w=ch==='aggr'?[35,65]:ch==='def'?[65,35]:[50,50];
+      if(c.hp<c.maxhp*.4)w[0]+=30;if(c.ar.id==='rally')L.forEach((l,k)=>{if(l.surf==='dirt')w[k]+=25;});
+      let r=Math.random()*w.reduce((a,b)=>a+b,0),k=0;for(;k<n-1;k++){r-=w[k];if(r<=0)break;}c.ai.lane_={fk,k};}
+    const ln=fk.lanes[c.ai.lane_.k];td=(ln.d0+ln.d1)/2*Math.min(1,h/fk.hwF);c.ai.capLock=false;}else c.ai.lane_=null;}
   td=clamp(td,-h+1.8,h-1.8);
   // pure pursuit к точке линии гонки
   const Ld=8+.5*v;worldOf(s+Ld,td,W2);
@@ -872,7 +907,7 @@ function physics(c,dt,inp){
   const hw=T.hw[c.si],rel=c.a,offF=Math.abs(c.d+P.a*Math.sin(rel))>hw,offR=Math.abs(c.d-P.b*Math.sin(rel))>hw;c.offroad=offF||offR;
   const sl=T.sl[c.si],stabMul=c.isPlayer?1:1,assist=c.isPlayer?.5:1;
   const h=dt/2;
-  {let rh=0;for(const j of T.jumps){const r=wd(c.s-j.s);if(r>=0&&r<j.len){rh=j.lip*r/j.len;c.rampJ=j;}}   // въезд на трамплин
+  {let rh=0;for(const j of T.jumps){const r=wd(c.s-j.s);if(r>=0&&r<j.len&&(j.d0===undefined||(c.d>=j.d0&&c.d<=j.d1))){rh=j.lip*r/j.len;c.rampJ=j;}}   // въезд на трамплин
     if(!rh&&c.rampJ&&!(c.hY>0)){const j=c.rampJ;c.rampJ=null;const r=wd(c.s-j.s);if(r>=j.len&&r<j.len+6&&c.vx>=18){c.hY=j.lip;c.vY=c.vx*(j.lip/j.len+T.sl[c.si]);}}
     c.rampH=rh;}
   if(c.hY>0){   // полёт
@@ -889,7 +924,8 @@ function physics(c,dt,inp){
     let Fzf=P.Fzf0-P.m*c.axf*P.h/P.L,Fzr=P.Fzr0+P.m*c.axf*P.h/P.L;Fzf=Math.max(Fzf,.15*P.Fzf0);Fzr=Math.max(Fzr,.15*P.Fzr0);
     const roll=1-.10*P.h*Math.abs(c.ayf)/G;
     c.landT=Math.max(0,(c.landT||0)-h);const gD=(c.shieldT>0?1.1:1)*(c.airBrakeT>0?1.3:1)*(c.landT>0?.7:1);   // v4.4 под Куполом +10 % сцепления: вход в поворот мягче (по ощущениям пользователя от Blur)
-    const hyK=P.id==='hyper'?1+.08*(c.vx/P.vmax)**2:1;   // гиперкар стабилен только на скорости
+    const dirt=T.surf.length&&surfAt(c.s,c.d)==='dirt',kS=dirt?(P.id==='rally'?1:P.id==='hyper'?.72:.8):1;
+    const hyK=(P.id==='hyper'?1+.08*(c.vx/P.vmax)**2:1)*kS;   // + грунт: обычные ×0,8, ралли ×1,0, гипер ×0,72   // гиперкар стабилен только на скорости
     const muF=P.muF*(1-.08*(Fzf/P.Fzf0-1))*roll*(offF?P.sand:1)*gD*hyK,muR=P.muR*(1-.08*(Fzr/P.Fzr0-1))*roll*(offR?P.sand:1)*gD*hyK*(c.slideT>0?.82:(c.btOn&&P.prof==='grip'?.9:1));
     const vxs=Math.max(c.vx,4);
     const aF=dl-Math.atan2(c.vy+P.a*c.r,vxs),aR=-Math.atan2(c.vy-P.b*c.r,vxs);
@@ -909,11 +945,11 @@ function physics(c,dt,inp){
     let Fboost=c.boostT>0?(c.boostP-1)*2.2*P.m*G:0;
     if(c.nitroT>0&&c.vx<P.vmax*1.22)Fboost+=(.5+.76*Math.min(1,c.nitroAge/1.3))*Math.min(P.Fm*P.m*G,P.Pw/Math.max(c.vx,5));
     const cd_=Math.cos(dl),sd_=Math.sin(dl);
-    let ax=(FxF*cd_-FyF*sd_+FxR-Fd+Fboost)/P.m-G*sl*.7;
+    let ax=(FxF*cd_-FyF*sd_+FxR-Fd+Fboost)/P.m-G*sl*.7-(dirt&&c.vx>1?(P.id==='rally'?.3+.006*c.vx:.6+.012*c.vx):0);
     let axAB=0;if(c.airBrakeT>0&&c.vx>.25*P.vmax)axAB=-28;
     const vxd=ax+axAB+c.vy*c.r,vyd=(FyF*cd_+FxF*sd_+FyR)/P.m-c.vx*c.r;
     let rd=(P.a*(FyF*cd_+FxF*sd_)-P.b*FyR)/P.Iz-.6*c.r;
-    const thr=(c.btOn||c.slideT>0?22:P.stabDeg)*DEG;   // ближе к Blur: стабилизация с 5°, машина почти не срывается   // ботам стабилизация раньше
+    const thr=(c.btOn||c.slideT>0?22:P.stabDeg+(dirt?3:0))*DEG;   // ближе к Blur: стабилизация с 5°, машина почти не срывается   // ботам стабилизация раньше
     {const lim=P.muR*G/Math.max(c.vx,1);const rref=clamp(c.vx*Math.tan(dl)/P.L,-lim,lim);
       if(Math.abs(beta)>thr)rd+=-3*(c.stab2T>0?2:1)*stabMul*(c.r-rref);
       else if(!c.btOn&&!(c.slideT>0)&&c.r*Math.sign(rref||1)>Math.abs(rref))rd+=-1.5*(c.r-rref);}   // лишнее вращение гасится сразу
@@ -962,6 +998,10 @@ function physics(c,dt,inp){
         const dmg=cosA<.707?0:Math.min(10,Math.round(.12*Math.max(0,vn-9)**2*cosA*cosA/Math.max(1,c.ar.D)*2));   // v4.8: вскользь (до 45°) без урона, в лоб до 10; стена не добивает
         if(dmg>=2&&c.invT<=0){c.hp=Math.max(1,c.hp-dmg);if(c.isPlayer){flashEdge();toast('Лбом в стену: -'+dmg);}}
         if(c.isPlayer){met.wall++;if(now-met.lastCtl<1)met.wallAfter++;}else dbgC.wall=(dbgC.wall||0)+1;}}}
+  // отбойники развилок: выталкивание на ближнюю сторону + направляющая (вскользь, без урона)
+  if(T.forks.length&&!(c.hY>0))for(const m of mediansAt(c.s)){const dd=c.d-m.dc;if(Math.abs(dd)<m.hm+.9){const sg=Math.sign(dd)||1,th=T.th[c.si],nx=-Math.sin(th)*sg,nz=Math.cos(th)*sg,tx=Math.cos(th),tz=Math.sin(th),pen=m.hm+.9-Math.abs(dd);
+    c.x+=nx*pen;c.z+=nz*pen;c.d+=sg*pen;const cp=Math.cos(c.psi),sp=Math.sin(c.psi);let vxw=c.vx*cp-c.vy*sp,vzw=c.vx*sp+c.vy*cp;const vn=-(vxw*nx+vzw*nz);
+    if(vn>0){const vt=vxw*tx+vzw*tz;vxw=tx*vt*.95;vzw=tz*vt*.95;const sv=Math.sign(vt)||1,e=wrapA(Math.atan2(tz*sv,tx*sv)-c.psi);c.psi+=e*.55;c.a=wrapA(c.psi-th);const cp2=Math.cos(c.psi),sp2=Math.sin(c.psi);c.vx=vxw*cp2+vzw*sp2;c.vy=-vxw*sp2+vzw*cp2;c.r*=.3;}}}
   // застрял (носом в борт, скорость ~0) - вернуть на трассу
   if(Math.abs(c.vx)<1.5&&raceT>3&&!c.finished){c.stuckT+=dt;if(c.stuckT>2.5){c.stuckT=0;c.d=clamp(c.d,-3,3);c.a=0;c.v=12;syncWorld(c);c.vx=12;c.vy=0;c.r=0;c.dl=0;if(c.isPlayer)toast('Возврат на трассу');}}else c.stuckT=0;
   c.slide=Math.abs(Math.atan2(c.vy,Math.max(1,c.vx)))>8*DEG&&!c.btOn;
@@ -1185,6 +1225,11 @@ function hud(dt){
   if(warnT>0){warnT-=dt;$('warn').style.opacity=warnBlink&&Math.floor(now*6)%2?.25:1;$('warnEdge').style.boxShadow='inset 0 -70px 70px -40px rgba(255,59,92,.7)';}
   else{$('warn').style.opacity=0;$('warnEdge').style.boxShadow=edgeT>0?'inset 0 0 90px rgba(255,59,92,.55)':'inset 0 0 0 rgba(0,0,0,0)';}
   edgeT-=dt;
+  {const el=$('forkHint'),fk=player&&T.forks.length?forkAt(player.s):null,rel=fk?player.s-fk.s0:0;
+    if(fk&&state==='race'&&rel<fk.tin){const u=player.d/Math.max(1,hwAt(player.s));const blink=rel>-40&&Math.floor(now*5)%2;
+      const arr=fk.lanes.length===3?['↖','↑','↗']:['↖','↗'];
+      el.innerHTML=fk.lanes.map((l,k)=>'<b class="'+(u>=l.d0/fk.hwF-.08&&u<=l.d1/fk.hwF+.08&&!blink?'on':'')+'">'+arr[k]+' '+l.label+'</b>').join('');el.style.opacity=1;}
+    else el.style.opacity=0;}
   if(fanT>0){fanT-=dt;$('fanPop').style.opacity=fanT>0?1:0;}
   if(state==='race'&&player&&player.drift){driftAcc+=dt;if(driftAcc>=1){driftAcc-=1;fan(10,'занос');}}
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}
